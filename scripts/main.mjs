@@ -7063,6 +7063,70 @@ function installBladeDancerArmor() {
 	return true;
 }
 
+/* ── Blade Dancer: WIL instead of DEX for melee weapons ── */
+// The DEX in a melee weapon's damage (Dagger, Rapier, Short Sword, Scimitar, Whip…)
+// reads as the higher of DEX and WIL. In the prepared data only, like Master
+// Thrower's range: the sheet's damage, the roll window and the roll all use it,
+// and the stored weapon is untouched. Ranged weapons keep DEX; STR weapons have
+// no DEX to swap.
+const BLADE_DANCER_DEX = 'max(@dexterity, @will)';
+
+function isMeleeWeapon(item) {
+	if (item?.type !== 'object' || item.system?.objectType !== 'weapon') return false;
+	if (item.system?.activation?.targets?.attackType === 'range') return false;
+	const selected = item.system?.properties?.selected;
+	return !(Array.isArray(selected) && selected.includes('range'));
+}
+
+// `@dexterity` → the higher of DEX and WIL (once: a formula already swapped stays).
+function bladeDancerFormula(formula) {
+	const text = String(formula ?? '');
+	if (!/@dexterity\b/.test(text) || text.includes(BLADE_DANCER_DEX)) return text;
+	return text.replace(/@dexterity\b/g, BLADE_DANCER_DEX);
+}
+
+// Swap DEX in every damage step of a Blade Dancer's melee weapon (its hit and crit
+// branches too). Returns true when a formula changed.
+function applyBladeDancerWeapon(item) {
+	if (!isMeleeWeapon(item)) return false;
+	const actor = item.actor ?? item.parent;
+	if (actor?.type !== 'character' || !ownsBladeDancer(actor)) return false;
+	let changed = false;
+	const visit = (nodes) => {
+		if (!Array.isArray(nodes)) return;
+		for (const node of nodes) {
+			if (!node || typeof node !== 'object') continue;
+			if (node.type === 'damage' && typeof node.formula === 'string') {
+				const next = bladeDancerFormula(node.formula);
+				if (next !== node.formula) {
+					node.formula = next;
+					changed = true;
+				}
+			}
+			for (const branch of Object.values(node.on ?? {})) visit(branch);
+		}
+	};
+	visit(item.system?.activation?.effects);
+	return changed;
+}
+
+function installBladeDancerWeapons() {
+	const proto = CONFIG?.NIMBLE?.Item?.documentClasses?.object?.prototype;
+	if (!proto || Object.prototype.hasOwnProperty.call(proto, '__blueCodexBladeDancerWeapons')) return false;
+	const original = proto.prepareDerivedData;
+	proto.prepareDerivedData = function blueCodexBladeDancerWeapons(...args) {
+		const result = original?.apply(this, args);
+		try {
+			applyBladeDancerWeapon(this);
+		} catch (error) {
+			console.warn(`[${MODULE_ID}] Blade Dancer could not use WIL for ${this?.name}`, error);
+		}
+		return result;
+	};
+	proto.__blueCodexBladeDancerWeapons = true;
+	return true;
+}
+
 Hooks.once('init', () => {
 	try {
 		installMailArmorTag();
@@ -7073,6 +7137,11 @@ Hooks.once('init', () => {
 		installBladeDancerArmor();
 	} catch (error) {
 		console.warn(`[${MODULE_ID}] Could not install Blade Dancer's Armor`, error);
+	}
+	try {
+		installBladeDancerWeapons();
+	} catch (error) {
+		console.warn(`[${MODULE_ID}] Could not install Blade Dancer's melee weapons`, error);
 	}
 });
 
@@ -7088,6 +7157,11 @@ Hooks.once('setup', () => {
 		late = installBladeDancerArmor() || late;
 	} catch (error) {
 		console.warn(`[${MODULE_ID}] Could not install Blade Dancer's Armor`, error);
+	}
+	try {
+		late = installBladeDancerWeapons() || late;
+	} catch (error) {
+		console.warn(`[${MODULE_ID}] Could not install Blade Dancer's melee weapons`, error);
 	}
 	if (late) for (const actor of game.actors ?? []) if (actor?.type === 'character') actor.reset?.();
 });
@@ -16748,10 +16822,15 @@ export const __engineer__ = {
 	CREATION_SETTLE_MS,
 };
 
-// Test-only handles for Blade Dancer's WIL Armor (tests/herald-of-swords). Adds no behaviour.
+// Test-only handles for Blade Dancer's WIL Armor and melee weapons (tests/herald-of-swords). Adds no behaviour.
 export const __heraldOfSwords__ = {
 	BLADE_DANCER_LABEL,
+	BLADE_DANCER_DEX,
 	ownsBladeDancer,
 	bladeDancerArmorBonus,
 	installBladeDancerArmor,
+	isMeleeWeapon,
+	bladeDancerFormula,
+	applyBladeDancerWeapon,
+	installBladeDancerWeapons,
 };

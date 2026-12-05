@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.13.2] - 2026-12-05
+
+### Fixed
+- **Herald of Swords: Blade Dancer uses WIL for melee weapons too.** A melee weapon that adds DEX to its damage
+  (Dagger, Rapier, Short Sword, Scimitar, Sickle, Twinblade, Whip) adds the higher of DEX and WIL instead, on the
+  sheet, in the roll window and in the roll. Ranged weapons keep DEX, and STR weapons are unchanged.
+
 ## [0.13.1] - 2026-12-05
 
 ### Fixed

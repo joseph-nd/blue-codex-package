@@ -110,3 +110,83 @@ describe('Blade Dancer: WIL instead of DEX for Armor', () => {
 		expect(h.ownsBladeDancer({ items: [{ type: 'feature', name: 'Blade Dancer', system: { class: 'cheat' } }] })).toBe(false);
 	});
 });
+
+describe('Blade Dancer: WIL instead of DEX for melee weapons', () => {
+	const bladeDancer = { type: 'feature', name: 'Blade Dancer', system: { class: 'songweaver', identifier: 'blade-dancer' } };
+	/** A weapon as the system prepares it, owned by a character (Nimble 0.11 pack shapes). */
+	const weapon = (name, formula, { attackType = 'reach', selected = [], owner = 'dancer', crit = null } = {}) => {
+		const actor = { type: 'character', items: owner === 'dancer' ? [bladeDancer] : [] };
+		const item = {
+			type: 'object',
+			name,
+			actor,
+			system: {
+				objectType: 'weapon',
+				properties: { selected },
+				activation: {
+					targets: { attackType },
+					effects: [
+						{
+							id: 'dmg',
+							type: 'damage',
+							formula,
+							on: { hit: [{ type: 'damageOutcome' }], ...(crit ? { criticalHit: [{ id: 'crit', type: 'damage', formula: crit, on: {} }] } : {}) },
+						},
+					],
+				},
+			},
+		};
+		actor.items.push(item);
+		return item;
+	};
+	const formulas = (item) => [item.system.activation.effects[0].formula, item.system.activation.effects[0].on.criticalHit?.[0]?.formula ?? null];
+
+	it('a melee weapon’s DEX reads as the higher of DEX and WIL, crit damage too, once', async () => {
+		const { main } = await setupWorld({ boot: 'init' });
+		const h = main.__heraldOfSwords__;
+		// A homebrew crit rider in DEX, to show the branches are read too.
+		const dagger = weapon('Dagger', '1d4 + @dexterity', { selected: ['light', 'thrown'], crit: '@dexterity' });
+		expect(h.applyBladeDancerWeapon(dagger)).toBe(true);
+		expect(formulas(dagger)).toEqual(['1d4 + max(@dexterity, @will)', 'max(@dexterity, @will)']);
+		// Prepared again: nothing doubles.
+		expect(h.applyBladeDancerWeapon(dagger)).toBe(false);
+		expect(formulas(dagger)[0]).toBe('1d4 + max(@dexterity, @will)');
+		// Core Rules 3.3's STR-or-DEX Short Sword: WIL joins the choice.
+		const shortSword = weapon('Short Sword', '1d6 + max(@strength, @dexterity)', { selected: ['light'] });
+		h.applyBladeDancerWeapon(shortSword);
+		expect(formulas(shortSword)[0]).toBe('1d6 + max(@strength, max(@dexterity, @will))');
+	});
+
+	it('ranged weapons, STR weapons and characters without Blade Dancer keep their formulas', async () => {
+		const { main } = await setupWorld({ boot: 'init' });
+		const h = main.__heraldOfSwords__;
+		const shortbow = weapon('Shortbow', '1d6 + @dexterity', { attackType: 'range' });
+		const sling = weapon('Sling', '1d4 + @dexterity', { selected: ['range'] });
+		const longsword = weapon('Longsword', '1d8 + @strength');
+		const otherDagger = weapon('Dagger', '1d4 + @dexterity', { owner: 'someone' });
+		for (const item of [shortbow, sling, longsword, otherDagger]) expect(h.applyBladeDancerWeapon(item), item.name).toBe(false);
+		expect(formulas(shortbow)[0]).toBe('1d6 + @dexterity');
+		expect(formulas(otherDagger)[0]).toBe('1d4 + @dexterity');
+		expect(h.applyBladeDancerWeapon({ type: 'object', system: { objectType: 'armor' } })).toBe(false);
+	});
+
+	it('patches weapon preparation once, after the system’s own', async () => {
+		const { env, main } = await setupWorld({ boot: 'init' });
+		const h = main.__heraldOfSwords__;
+		const calls = [];
+		class FakeObjectItem {
+			prepareDerivedData() {
+				calls.push(this.system.activation.effects[0].formula);
+				return 'original';
+			}
+		}
+		env.CONFIG.NIMBLE.Item ??= {};
+		env.CONFIG.NIMBLE.Item.documentClasses = { ...(env.CONFIG.NIMBLE.Item.documentClasses ?? {}), object: FakeObjectItem };
+		expect(h.installBladeDancerWeapons()).toBe(true);
+		expect(h.installBladeDancerWeapons()).toBe(false);
+		const rapier = Object.assign(new FakeObjectItem(), weapon('Rapier', '2d4+@dexterity'));
+		expect(rapier.prepareDerivedData()).toBe('original');
+		expect(calls).toEqual(['2d4+@dexterity']);
+		expect(formulas(rapier)[0]).toBe(`2d4+${h.BLADE_DANCER_DEX}`);
+	});
+});
