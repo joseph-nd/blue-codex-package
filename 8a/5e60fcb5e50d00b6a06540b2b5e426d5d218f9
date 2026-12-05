@@ -1,0 +1,29 @@
+CHANGELOG.md
+  s_48ed0809cbdb05::t_a0e44ba363fa44 10-20
+module.json
+  s_48ed0809cbdb05::t_eb1bbc15af0d7c 5
+package.json
+  s_48ed0809cbdb05::t_39e2e4ea1fc09a 3
+tests/e2e/lib.mjs
+  s_48ed0809cbdb05::t_665f40dc2e949f 1-138
+tests/e2e/run.mjs
+  s_48ed0809cbdb05::t_ebdac937de6a06 1-98
+tests/herald-of-swords/blade-dancer.test.mjs
+  s_48ed0809cbdb05::t_9a599023b892e1 1-112
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "8a5e60fcb5e50d00b6a06540b2b5e426d5d218f9",
+  "prompts": {},
+  "sessions": {
+    "s_48ed0809cbdb05": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "74073964-1aa7-481d-8122-7bdf8504c9c2",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Joseph <virtue.3t@gmail.com>"
+    }
+  }
+}
