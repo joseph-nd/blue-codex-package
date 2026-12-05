@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.13.1] - 2026-12-05
+
+### Fixed
+- **Herald of Swords: Blade Dancer adds WIL to Armor.** "You can use WIL instead of DEX for melee weapons and
+  Armor": when your WIL is higher, your Armor uses it wherever it would use DEX. That is all of it unarmored or in
+  cloth and leather, up to 2 in mail, and none in plate. It never lowers your Armor, and the Armor breakdown names
+  Blade Dancer. Melee weapons still use their own stat for now.
+- **Circle of Hunger: The Hunger works like the other Direbeast forms** with Nim+ 0.21.0, which runs the forms. It
+  costs 1 action and a Direbeast Form charge, is marked ACTIVE, and puts Claws and Bite on the sheet as separate
+  attacks while it lasts.
+
 ## [0.13.0] - 2026-11-27
 
 ### Changed

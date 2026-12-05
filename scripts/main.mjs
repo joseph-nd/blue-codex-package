@@ -6992,21 +6992,104 @@ function installMailArmorTag() {
 	return true;
 }
 
+/* ── Blade Dancer (Herald of Swords L3): WIL instead of DEX for Armor ── */
+// "You can use WIL instead of DEX for melee weapons and Armor." Nimble's Armor
+// starts from DEX, and each body armor's formula keeps, caps (mail:
+// `9 + min(@dexterity,2)-@dexterity`) or cancels (plate: `18-@dexterity`) it.
+// Read with WIL in DEX's place, the same formulas give the Armor this character
+// would have with WIL; when that is higher, the difference is one more Armor
+// component. It never lowers Armor ("can use"). Derived data only.
+const BLADE_DANCER = 'blade-dancer';
+const BLADE_DANCER_LABEL = 'Blade Dancer (WIL)';
+
+function ownsBladeDancer(actor) {
+	return listEmbeddedItems(actor).some((item) => {
+		if (item?.type !== 'feature' || item.system?.class !== 'songweaver') return false;
+		const name = String(item.name ?? '');
+		const slug = typeof name.slugify === 'function' ? name.slugify({ strict: true }) : name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+		return (item.system?.identifier || slug) === BLADE_DANCER;
+	});
+}
+
+// The Armor rules that count now, as the system counts them: switched on
+// (equipping switches an armor's rules on, see NimbleObjectItem#toggleEquipment)
+// and passing their own test.
+function wornArmorRules(actor) {
+	const rules = [];
+	for (const item of listEmbeddedItems(actor)) {
+		if (item?.type !== 'object' || item.system?.objectType !== 'armor') continue;
+		for (const rule of item.rules?.values?.() ?? []) {
+			if (rule?.type !== 'armorClass' || rule.disabled || (rule.mode ?? 'add') !== 'add') continue;
+			if (typeof rule.test === 'function' && !rule.test()) continue;
+			rules.push(rule);
+		}
+	}
+	return rules;
+}
+
+// How much Armor WIL in DEX's place adds (0 when it would not raise it).
+// `resolve(rule, formula)` evaluates a formula with the rule's roll data.
+function bladeDancerArmorBonus(actor, resolve = (rule, formula) => rule.resolveFormula(formula)) {
+	if (actor?.type !== 'character' || !ownsBladeDancer(actor)) return 0;
+	const dex = getAbilityMod(actor, 'dexterity');
+	const wil = getAbilityMod(actor, 'will');
+	if (!(wil > dex)) return 0;
+	let bonus = wil - dex;
+	for (const rule of wornArmorRules(actor)) {
+		const formula = String(rule.formula ?? '');
+		if (!/@dexterity\b/.test(formula)) continue;
+		const withDex = Number(resolve(rule, formula));
+		const withWil = Number(resolve(rule, formula.replace(/@dexterity\b/g, '@will')));
+		if (Number.isFinite(withDex) && Number.isFinite(withWil)) bonus += withWil - withDex;
+	}
+	return bonus > 0 ? bonus : 0;
+}
+
+function installBladeDancerArmor() {
+	const proto = CONFIG?.NIMBLE?.Actor?.documentClasses?.character?.prototype;
+	if (typeof proto?._prepareArmorClass !== 'function' || Object.prototype.hasOwnProperty.call(proto, '__blueCodexBladeDancerArmor')) return false;
+	const original = proto._prepareArmorClass;
+	proto._prepareArmorClass = function blueCodexBladeDancerArmor(...args) {
+		try {
+			const components = this.system?.attributes?.armor?.components;
+			const value = Array.isArray(components) ? bladeDancerArmorBonus(this) : 0;
+			if (value > 0) components.push({ mode: 'add', priority: 1, source: BLADE_DANCER_LABEL, value });
+		} catch (error) {
+			console.warn(`[${MODULE_ID}] Could not apply Blade Dancer's WIL Armor`, error);
+		}
+		return original.apply(this, args);
+	};
+	proto.__blueCodexBladeDancerArmor = true;
+	return true;
+}
+
 Hooks.once('init', () => {
 	try {
 		installMailArmorTag();
 	} catch (error) {
 		console.warn(`[${MODULE_ID}] Could not install the mail-armor tag`, error);
 	}
+	try {
+		installBladeDancerArmor();
+	} catch (error) {
+		console.warn(`[${MODULE_ID}] Could not install Blade Dancer's Armor`, error);
+	}
 });
 
 // Late only if the system registered its classes after our `init` ran.
 Hooks.once('setup', () => {
+	let late = false;
 	try {
-		if (installMailArmorTag()) for (const actor of game.actors ?? []) if (actor?.type === 'character') actor.reset?.();
+		late = installMailArmorTag() || late;
 	} catch (error) {
 		console.warn(`[${MODULE_ID}] Could not install the mail-armor tag`, error);
 	}
+	try {
+		late = installBladeDancerArmor() || late;
+	} catch (error) {
+		console.warn(`[${MODULE_ID}] Could not install Blade Dancer's Armor`, error);
+	}
+	if (late) for (const actor of game.actors ?? []) if (actor?.type === 'character') actor.reset?.();
 });
 
 /* ── New characters: what the character creator leaves behind ── */
@@ -16663,4 +16746,12 @@ export const __engineer__ = {
 	finishCreatedCharacter,
 	fillNewCharacterPools,
 	CREATION_SETTLE_MS,
+};
+
+// Test-only handles for Blade Dancer's WIL Armor (tests/herald-of-swords). Adds no behaviour.
+export const __heraldOfSwords__ = {
+	BLADE_DANCER_LABEL,
+	ownsBladeDancer,
+	bladeDancerArmorBonus,
+	installBladeDancerArmor,
 };
