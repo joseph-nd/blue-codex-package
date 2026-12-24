@@ -1,0 +1,291 @@
+CHANGELOG.md
+  s_3b9bac7f3cb53c::t_b49a4999e48ba2 8-39
+module.json
+  s_3b9bac7f3cb53c::t_375281c1101603 5,25-26
+pack-sources/classFeatures/engineer/engineer-kit-options/air-blast.json
+  s_3b9bac7f3cb53c::t_bfc870a11afd40 7
+pack-sources/classFeatures/engineer/engineer-kit-options/arc-leap.json
+  s_3b9bac7f3cb53c::t_a63c1505132083 7
+pack-sources/classFeatures/engineer/engineer-kit-options/cleansing-mist.json
+  s_3b9bac7f3cb53c::t_ee5c8dae34f8f7 7
+pack-sources/classFeatures/engineer/engineer-kit-options/concussion-grenade.json
+  s_3b9bac7f3cb53c::t_767fd56fcec43a 7
+pack-sources/classFeatures/engineer/engineer-kit-options/discharge.json
+  s_3b9bac7f3cb53c::t_e4c446ca58eefe 7
+pack-sources/classFeatures/engineer/engineer-kit-options/flame-blast.json
+  s_3b9bac7f3cb53c::t_5e375383a4aed6 7
+pack-sources/classFeatures/engineer/engineer-kit-options/flame-grenade.json
+  s_3b9bac7f3cb53c::t_9769a4d5235187 7
+pack-sources/classFeatures/engineer/engineer-kit-options/fumigate.json
+  s_3b9bac7f3cb53c::t_051ba19080a1e9 7
+pack-sources/classFeatures/engineer/engineer-kit-options/glob-shot.json
+  s_3b9bac7f3cb53c::t_3d586fbf9b1c7b 7
+pack-sources/classFeatures/engineer/engineer-kit-options/napalm.json
+  s_3b9bac7f3cb53c::t_47709221519f9c 7
+pack-sources/classFeatures/engineer/engineer-kit-options/smoke-grenade.json
+  s_3b9bac7f3cb53c::t_721586579efd90 7
+pack-sources/classFeatures/engineer/engineer-kit-options/stim-pack.json
+  s_3b9bac7f3cb53c::t_11a351b8188124 7
+pack-sources/classFeatures/engineer/engineer-kit-options/super-elixir.json
+  s_3b9bac7f3cb53c::t_9592598917c108 7
+pack-sources/classFeatures/engineer/engineer-kit-options/system-shock.json
+  s_3b9bac7f3cb53c::t_f604adb4535e0c 7
+pack-sources/classFeatures/engineer/engineer-kit-options/vital-burst.json
+  s_3b9bac7f3cb53c::t_8e5453693ca5ef 7
+pack-sources/classFeatures/engineer/engineer-progression/reduce-reuse-recycle.json
+  s_3b9bac7f3cb53c::t_2b8702a014abff 7
+pack-sources/classFeatures/engineer/engineer-turret-picks/electro-net.json
+  s_3b9bac7f3cb53c::t_285bca4b58be79 7
+pack-sources/classFeatures/engineer/engineer-turret-picks/flame.json
+  s_3b9bac7f3cb53c::t_0b3ea388d7d47c 7
+pack-sources/classFeatures/engineer/engineer-turret-picks/healing.json
+  s_3b9bac7f3cb53c::t_c84a02dd6adcad 7
+pack-sources/classFeatures/engineer/engineer-turret-picks/rocket.json
+  s_3b9bac7f3cb53c::t_aef8410a721a09 7
+pack-sources/classFeatures/engineer/engineer-turret-picks/thumper.json
+  s_3b9bac7f3cb53c::t_da1e0d4428f16a 7
+pack-sources/classFeatures/mage/mage-subclasses/invoker-of-elements/elemental-transmutation.json
+  s_3b9bac7f3cb53c::t_9364ffef89cb88 7
+pack-sources/classFeatures/oathsworn/oathsworn-subclasses/oath-of-blood/oath-of-blood.json
+  s_3b9bac7f3cb53c::t_834377672d66e7 35
+pack-sources/classFeatures/oathsworn/oathsworn-subclasses/oath-of-blood/sanguine-ruin.json
+  s_3b9bac7f3cb53c::t_edd971290a3ed4 35
+pack-sources/classFeatures/oathsworn/oathsworn-subclasses/oath-of-the-sea/crushing-depths.json
+  s_3b9bac7f3cb53c::t_4909bc549d1444 35
+pack-sources/classFeatures/oathsworn/oathsworn-subclasses/oath-of-the-sea/oath-of-the-sea.json
+  s_3b9bac7f3cb53c::t_5a422613694cde 35
+pack-sources/classFeatures/oathsworn/oathsworn-subclasses/oath-of-the-sea/tidal-aura.json
+  s_3b9bac7f3cb53c::t_554b6ebc9761ff 35
+pack-sources/classFeatures/oathsworn/oathsworn-subclasses/oath-of-the-verdant/ancient-seeds.json
+  s_3b9bac7f3cb53c::t_70fc37b757a264 35
+pack-sources/classFeatures/oathsworn/oathsworn-subclasses/oath-of-the-verdant/natures-protection.json
+  s_3b9bac7f3cb53c::t_de1ba2b2fae168 2,7
+pack-sources/classFeatures/oathsworn/oathsworn-subclasses/oath-of-the-verdant/oath-of-the-verdant.json
+  s_3b9bac7f3cb53c::t_70e805514323e1 35
+pack-sources/classFeatures/oathsworn/oathsworn-subclasses/oath-of-the-verdant/verdant-renewal.json
+  s_3b9bac7f3cb53c::t_1fd2ed8344f1ff 35
+pack-sources/classFeatures/songweaver/songweaver-subclasses/herald-of-disruption/aria-of-distraction.json
+  s_3b9bac7f3cb53c::t_df02c4571cfcee 35
+pack-sources/classFeatures/stormshifter/stormshifter-subclasses/circle-of-earth/stonemail.json
+  s_3b9bac7f3cb53c::t_4721fdc1e7d9a7 35
+pack-sources/classFeatures/stormshifter/stormshifter-subclasses/circle-of-earth/stones-edge.json
+  s_3b9bac7f3cb53c::t_22d308310c8067 2,7
+pack-sources/classFeatures/stormshifter/stormshifter-subclasses/circle-of-spores/fungal-guardian.json
+  s_3b9bac7f3cb53c::t_44434d51ad7076 65
+pack-sources/classFeatures/stormshifter/stormshifter-subclasses/circle-of-spores/shroom-minion.json
+  s_3b9bac7f3cb53c::t_3815cb21c650e3 2,7,57
+pack-sources/classFeatures/stormshifter/stormshifter-subclasses/circle-of-spores/virulent-spores.json
+  s_3b9bac7f3cb53c::t_cf4604cc2697ab 35
+pack-sources/companions/greater-shadow.json
+  s_3b9bac7f3cb53c::t_4addf31c92fe62 152
+pack-sources/companions/lifebinding-spirit-02.json
+  s_3b9bac7f3cb53c::t_b2834ab2a12de0 166,251,326,402,464,524,586,676,752
+pack-sources/companions/lifebinding-spirit.json
+  s_3b9bac7f3cb53c::t_b69e22d711b4f7 166,250,319,391,449,505,563,649,721
+pack-sources/companions/shadow-minion.json
+  s_3b9bac7f3cb53c::t_d7235bfe6b441c 152
+pack-sources/companions/turret-electro-net.json
+  s_3b9bac7f3cb53c::t_f91dd9e49df20c 152,264
+pack-sources/companions/turret-flame.json
+  s_3b9bac7f3cb53c::t_94ecacf63cf982 152,223
+pack-sources/companions/turret-healing.json
+  s_3b9bac7f3cb53c::t_6d7451c80c3fb2 152,216
+pack-sources/companions/turret-rifle.json
+  s_3b9bac7f3cb53c::t_2dd13a7416eb49 152,225
+pack-sources/companions/turret-rocket.json
+  s_3b9bac7f3cb53c::t_d806c613f93fd8 152,245
+pack-sources/companions/turret-thumper.json
+  s_3b9bac7f3cb53c::t_bb6574a6567da8 152,314
+pack-sources/companions/undead-minion.json
+  s_3b9bac7f3cb53c::t_38a1c4061cbc63 152
+pack-sources/items/engineer/gadgets/acid-shell.json
+  s_3b9bac7f3cb53c::t_ddd8657f331900 79
+pack-sources/items/engineer/gadgets/aed.json
+  s_3b9bac7f3cb53c::t_d059de658ccc23 84
+pack-sources/items/engineer/gadgets/amp-armor.json
+  s_3b9bac7f3cb53c::t_0eb6d390aa2e25 71
+pack-sources/items/engineer/gadgets/deployable-shield.json
+  s_3b9bac7f3cb53c::t_a9471daf5ef91e 58
+pack-sources/items/engineer/gadgets/elemental-munition.json
+  s_3b9bac7f3cb53c::t_11a6e1b49e3e58 88
+pack-sources/items/engineer/gadgets/elixir-b.json
+  s_3b9bac7f3cb53c::t_df55d103032893 58
+pack-sources/items/engineer/gadgets/elixir-c.json
+  s_3b9bac7f3cb53c::t_8db786406f4a3f 58
+pack-sources/items/engineer/gadgets/elixir-h.json
+  s_3b9bac7f3cb53c::t_c0a38b93500ddf 58
+pack-sources/items/engineer/gadgets/elixir-r.json
+  s_3b9bac7f3cb53c::t_ffcf365d4cd116 70
+pack-sources/items/engineer/gadgets/elixir-s.json
+  s_3b9bac7f3cb53c::t_50fb365ac90e88 58
+pack-sources/items/engineer/gadgets/elixir-u.json
+  s_3b9bac7f3cb53c::t_3a3693abadb599 62
+pack-sources/items/engineer/gadgets/endothermic-shell.json
+  s_3b9bac7f3cb53c::t_bff9eede0985bb 103
+pack-sources/items/engineer/gadgets/ether-capacitator.json
+  s_3b9bac7f3cb53c::t_56efd39ba4937f 60
+pack-sources/items/engineer/gadgets/glue-shell.json
+  s_3b9bac7f3cb53c::t_47343fbdb363ad 72
+pack-sources/items/engineer/gadgets/hidden-mine.json
+  s_3b9bac7f3cb53c::t_da171b1e5fdc3b 94
+pack-sources/items/engineer/gadgets/hidden-pistol.json
+  s_3b9bac7f3cb53c::t_f9b3d526771b46 71
+pack-sources/items/engineer/gadgets/mechanical-familiar.json
+  s_3b9bac7f3cb53c::t_b1398cafe01f77 58
+pack-sources/items/engineer/gadgets/mist-cloak.json
+  s_3b9bac7f3cb53c::t_10fbedc11cf94b 58
+pack-sources/items/engineer/gadgets/omni-tool.json
+  s_3b9bac7f3cb53c::t_1a9cfdd96a6b45 58
+pack-sources/items/engineer/gadgets/repulsion-armor.json
+  s_3b9bac7f3cb53c::t_436e2a852def07 71
+pack-sources/items/engineer/gadgets/rocket-boots.json
+  s_3b9bac7f3cb53c::t_3e8467806c07bf 58
+pack-sources/items/engineer/gadgets/slick-shoes.json
+  s_3b9bac7f3cb53c::t_81740107e8bff8 72
+pack-sources/items/engineer/gadgets/smoke-screen.json
+  s_3b9bac7f3cb53c::t_b2f2c103d2e921 58
+pack-sources/items/engineer/gadgets/surprise-battering-ram.json
+  s_3b9bac7f3cb53c::t_0bcdf24f2a446f 71
+pack-sources/items/engineer/gadgets/tool-wrench.json
+  s_3b9bac7f3cb53c::t_520e757960f04d 71
+pack-sources/items/engineer/gadgets/utility-goggles.json
+  s_3b9bac7f3cb53c::t_17cf96cf097a1c 58
+pack-sources/items/engineer/kits/electro-baton.json
+  s_3b9bac7f3cb53c::t_4f020efba3f2f2 78
+pack-sources/items/engineer/kits/elixir-gun.json
+  s_3b9bac7f3cb53c::t_890600683b2d7f 99
+pack-sources/items/engineer/kits/flamethrower.json
+  s_3b9bac7f3cb53c::t_baadc8c19463a7 88
+pack-sources/items/engineer/kits/grenade-kit.json
+  s_3b9bac7f3cb53c::t_e751851c1a4c7c 78
+pack-sources/items/engineer/kits/med-kit.json
+  s_3b9bac7f3cb53c::t_fcfab41182fa6c 45
+pack-sources/spells/elements/wind/updraft.json
+  s_3b9bac7f3cb53c::t_346bcc79cf37e0 129
+pack-sources/subclasses/commander/champion-of-the-bringer.json
+  s_3b9bac7f3cb53c::t_87b40459f6f3fa 9
+pack-sources/subclasses/commander/champion-of-the-broken.json
+  s_3b9bac7f3cb53c::t_25c036327be9f0 9
+pack-sources/subclasses/commander/champion-of-the-watch.json
+  s_3b9bac7f3cb53c::t_4b2823a00d9ba3 9
+pack-sources/subclasses/mage/invoker-of-elements.json
+  s_3b9bac7f3cb53c::t_fa3e043930bf2a 9
+pack-sources/subclasses/oathsworn/oath-of-blood.json
+  s_3b9bac7f3cb53c::t_40e1ea5f305556 9
+pack-sources/subclasses/oathsworn/oath-of-the-sea.json
+  s_3b9bac7f3cb53c::t_c4331b7b3bb506 9
+pack-sources/subclasses/oathsworn/oath-of-the-verdant.json
+  s_3b9bac7f3cb53c::t_e41aca74a5d891 9
+pack-sources/subclasses/shepherd/luminary-of-fate.json
+  s_3b9bac7f3cb53c::t_5cb629a48de3c6 9
+pack-sources/subclasses/shepherd/luminary-of-storms.json
+  s_3b9bac7f3cb53c::t_c47022d0cdd4e2 9
+pack-sources/subclasses/shepherd/luminary-of-trickery.json
+  s_3b9bac7f3cb53c::t_141fede396c98b 9
+pack-sources/subclasses/songweaver/herald-of-disruption.json
+  s_3b9bac7f3cb53c::t_6b625e0b4652af 9
+pack-sources/subclasses/songweaver/herald-of-inspiration.json
+  s_3b9bac7f3cb53c::t_3044e824dddfa0 9
+pack-sources/subclasses/songweaver/herald-of-swords.json
+  s_3b9bac7f3cb53c::t_0d8d7a038cac54 9
+pack-sources/subclasses/stormshifter/circle-of-earth.json
+  s_3b9bac7f3cb53c::t_9a723602f49634 9
+pack-sources/subclasses/stormshifter/circle-of-hunger.json
+  s_3b9bac7f3cb53c::t_09a41256ddd645 9
+pack-sources/subclasses/stormshifter/circle-of-spores.json
+  s_3b9bac7f3cb53c::t_1e68fc8ae0ca31 9
+pack-sources/subclasses/zephyr/way-of-air.json
+  s_3b9bac7f3cb53c::t_5c93ae515e498c 9
+pack-sources/subclasses/zephyr/way-of-water.json
+  s_3b9bac7f3cb53c::t_d61b6da686a11d 9
+package.json
+  s_3b9bac7f3cb53c::t_59dece308ee032 3
+scripts/identifier.mjs
+  s_3b9bac7f3cb53c::t_aa01677227038d 1-25
+scripts/item-use-seam.mjs
+  s_3b9bac7f3cb53c::t_215a619d34a454 1-205
+scripts/main.mjs
+  s_08ab845f0543dd::t_8f7b0d4410792c 15-18,51-53,76,85,90-117,140-144,164,167-168,174,753-754,777,793,802,854-855,857,861-865,871-872,1504,1520-1588,1593,1604,1725-1735,1737-1738,1744-1746,1750-1751,1753-1755,1757-1758,1761-1772,1777,1780-1786,1791-1793,1838,1883-1884,2098-2099,2260-2262,2445,2502,2515-2518,2523,2531-2534,3000,3462-3465,3467-3477,3493,3497,3500,3504-3513,3541,3543,4286,4288-4294,4304,4325-4348,4378,4411-4413,4419,4466-4477,4486-4487,4497-4498,4515-4516,4615-4620,4624,4631,5504-5506,5512,5529,5545-5546,5707-5708,5711,5791-5794,6116-6187,7179,7184-7185,7293,7945-7953,7973-7978,8008-8010,8265-8270,8310-8317,8639-8642,8644-8646,8648,8650,8654-8655,8756,8881,9148-9149,10093-10096,10099,10101-10106,10112-10127,10130-10131,10140,10146,10149-10157,10220,10736-10740,10849,10869,11250,11336-11349,11377,11462-11464,11536-11539,11580-11592,11595,12079,12081-12082,12163-12164,12168-12174,12292-12298,12311,12315-12320,12448-12477,12485-12497,12546-12549,12552-12553,12570-12593,12630,12644-12648,12651-12653,12676,12854,13263,13315-13318,14051-14054,14935,15744,15752,15762,15950-15952,17082-17083,17087,17144,17207-17211
+tests/berserker/runtime.test.mjs
+  s_08ab845f0543dd::t_6dfb6793538a4b 135-136,564-584
+tests/class-refresh/class-refresh.test.mjs
+  s_5467c0c343118b::t_5b69c7c5946a5c 124-142,159
+tests/command-shadows/command-shadows.test.mjs
+  s_4846e249b6be93::t_b4979550621f51 244-257
+tests/deadeye/deadeye.test.mjs
+  s_4d64159e54d77c::t_43fca3386cc159 416-425
+tests/engineer/helpers.mjs
+  s_08ab845f0543dd::t_33acffaeca7dc7 30
+tests/engineer/turrets.test.mjs
+  s_08ab845f0543dd::t_39bab8c0983747 10,278-287,353-381
+tests/permissions/player-writes.test.mjs
+  s_08ab845f0543dd::t_df8fc99d3f3e89 1-437
+tests/shadowmancer/codex-grants.test.mjs
+  s_4846e249b6be93::t_42369177bec539 154-156,162
+tests/shadowmancer/fiendish-boon.test.mjs
+  s_08ab845f0543dd::t_fcae4fe50f70b0 1-85
+tests/shadowmancer/invocations.test.mjs
+  s_4846e249b6be93::t_09f668183cbaba 122-123,126-136,482-503
+tests/shadowmancer/leeching-dark.test.mjs
+  s_5467c0c343118b::t_53fb9ef2fcc1af 92-99
+tests/shadowmancer/remaps.test.mjs
+  s_4846e249b6be93::t_07034a6dcad388 158-171
+tests/shadowmancer/shadowfrost.test.mjs
+  s_4846e249b6be93::t_d4d129fd080590 59-68
+tests/shadowmancer/tier-ladder.test.mjs
+  s_08ab845f0543dd::t_e65338a136a111 125-139
+tests/subclass-pools/edition-levels.test.mjs
+  s_5467c0c343118b::t_3708aa3fdb8053 1-74
+tests/subclass-pools/one-window.test.mjs
+  s_5467c0c343118b::t_cc9aab0fb11bf6 1-88
+tests/summons/player-relay.test.mjs
+  s_08ab845f0543dd::t_0b468e553bc130 1-354
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "8732d658106df0322371b9b7d8d78ded3f2ac3da",
+  "prompts": {},
+  "sessions": {
+    "s_08ab845f0543dd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "15d75d32-4254-4ceb-bb8e-3eeaa02e4a18",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Joseph <virtue.3t@gmail.com>"
+    },
+    "s_3b9bac7f3cb53c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e331431a-8688-44f2-b671-a2834f16d54f",
+        "model": "unknown"
+      },
+      "human_author": "Joseph <virtue.3t@gmail.com>"
+    },
+    "s_4846e249b6be93": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f7bee579-4518-4243-a305-de91cff9f56d",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Joseph <virtue.3t@gmail.com>"
+    },
+    "s_4d64159e54d77c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4b80078d-a4cf-4a06-baaa-67913e7236c0",
+        "model": "unknown"
+      },
+      "human_author": "Joseph <virtue.3t@gmail.com>"
+    },
+    "s_5467c0c343118b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9693d412-a4b5-4327-b059-07a6503d4d94",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Joseph <virtue.3t@gmail.com>"
+    }
+  }
+}
