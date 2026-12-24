@@ -149,7 +149,7 @@
 			"img": "modules/blue-codex-package/assets/companions/turret-flame.webp",
 			"system": {
 				"macro": "",
-				"identifier": "flame-turret-jet",
+				"identifier": "",
 				"rules": [],
 				"activation": {
 					"acquireTargetsFromTemplate": true,
@@ -220,7 +220,7 @@
 			"img": "modules/blue-codex-package/assets/companions/turret-flame.webp",
 			"system": {
 				"macro": "",
-				"identifier": "flame-turret-toolbelt",
+				"identifier": "",
 				"rules": [],
 				"activation": {
 					"acquireTargetsFromTemplate": true,

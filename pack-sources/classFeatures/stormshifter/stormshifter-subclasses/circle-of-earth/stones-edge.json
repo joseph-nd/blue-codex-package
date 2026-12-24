@@ -1,10 +1,10 @@
 {
-	"name": "Stone&rsquo;s Edge",
+	"name": "Stone’s Edge",
 	"type": "feature",
 	"img": "modules/blue-codex-package/assets/features/stormshifter/circle-of-earth/stones-edge.webp",
 	"system": {
 		"macro": "",
-		"identifier": "stones-edge",
+		"identifier": "",
 		"rules": [],
 		"activation": {
 			"acquireTargetsFromTemplate": false,

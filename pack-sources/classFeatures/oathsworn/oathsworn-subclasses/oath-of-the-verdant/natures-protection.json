@@ -1,10 +1,10 @@
 {
-	"name": "Nature&rsquo;s Protection",
+	"name": "Nature’s Protection",
 	"type": "feature",
 	"img": "modules/blue-codex-package/assets/features/oathsworn/oath-of-the-verdant/natures-protection.webp",
 	"system": {
 		"macro": "",
-		"identifier": "natures-protection",
+		"identifier": "",
 		"rules": [],
 		"activation": {
 			"acquireTargetsFromTemplate": false,

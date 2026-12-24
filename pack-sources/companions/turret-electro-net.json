@@ -149,7 +149,7 @@
 			"img": "modules/blue-codex-package/assets/companions/turret-electro-net.webp",
 			"system": {
 				"macro": "",
-				"identifier": "electro-net-turret-shock",
+				"identifier": "",
 				"rules": [],
 				"activation": {
 					"acquireTargetsFromTemplate": false,
@@ -261,7 +261,7 @@
 			"img": "modules/blue-codex-package/assets/companions/turret-electro-net.webp",
 			"system": {
 				"macro": "",
-				"identifier": "electro-net-turret-toolbelt",
+				"identifier": "",
 				"rules": [],
 				"activation": {
 					"acquireTargetsFromTemplate": true,

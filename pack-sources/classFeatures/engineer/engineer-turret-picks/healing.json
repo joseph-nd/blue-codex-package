@@ -4,7 +4,7 @@
 	"img": "modules/blue-codex-package/assets/companions/turret-healing.webp",
 	"system": {
 		"macro": "",
-		"identifier": "turret-healing",
+		"identifier": "",
 		"rules": [],
 		"activation": {
 			"acquireTargetsFromTemplate": false,

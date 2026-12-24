@@ -149,7 +149,7 @@
 			"img": "modules/blue-codex-package/assets/companions/turret-rocket.webp",
 			"system": {
 				"macro": "",
-				"identifier": "rocket-turret-fire",
+				"identifier": "",
 				"rules": [],
 				"activation": {
 					"acquireTargetsFromTemplate": true,
@@ -242,7 +242,7 @@
 			"img": "modules/blue-codex-package/assets/companions/turret-rocket.webp",
 			"system": {
 				"macro": "",
-				"identifier": "rocket-turret-toolbelt",
+				"identifier": "",
 				"rules": [],
 				"activation": {
 					"acquireTargetsFromTemplate": true,

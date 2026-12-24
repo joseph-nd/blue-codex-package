@@ -32,7 +32,7 @@
 				"width": 1
 			}
 		},
-		"description": "<p>When you use Depth&rsquo;s Judgment, your target is knocked Prone and Slowed. They can&rsquo;t stand until they remove Slowed by spending an action on their turn.</p>",
+		"description": "<p>When you use Depth’s Judgment, your target is knocked Prone and Slowed. They can’t stand until they remove Slowed by spending an action on their turn.</p>",
 		"featureType": "class",
 		"class": "oathsworn",
 		"group": "oath-of-the-sea",

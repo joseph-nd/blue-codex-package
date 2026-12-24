@@ -151,13 +151,15 @@ describe('Shadowmancer grants with a subclass', () => {
 		for (let level = 3; level <= 12; level += 1) {
 			const { spells } = run.snaps[level];
 			const cap = shadowmancerTier(level);
-			expect(spells.every((s) => s.tier <= cap), `L${level}`).toBe(true);
+			// Nimble 0.12's Shadowfrost (L7) names Rimeblades, which it casts before its tier unlocks.
+			const named = (s) => level >= 7 && s.name === 'Rimeblades';
+			expect(spells.every((s) => s.tier <= cap || named(s)), `L${level}`).toBe(true);
 			expect(spells.every((s) => isCodexSpellUuid(s.source)), `L${level} official leak`).toBe(true);
 			// Shadow is untouched by the subclass.
 			expect(uuidsOf(spells.filter((s) => s.school === 'shadow'))).toEqual(uuidsOf(expectedShadowSpells(level)));
 			// Master of Nightfrost grants Codex ice (the Codex covers ice, so official ice is filtered out).
 			const ice = spells.filter((s) => s.school === 'ice');
-			const expectedIce = codexSpells('ice').filter((s) => s.tier <= cap);
+			const expectedIce = codexSpells('ice').filter((s) => s.tier <= cap || named(s));
 			expect(uuidsOf(ice), `L${level} ice`).toEqual(uuidsOf(expectedIce));
 		}
 		expect(run.env.Hooks.errors).toEqual([]);

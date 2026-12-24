@@ -155,3 +155,17 @@ describe('official necrotic vs a Shadowmancer (preCreateItem)', () => {
 		expect(spellSummary(actor).map((s) => s.source)).not.toContain(CODEX_SUMMON_SHADOW);
 	});
 });
+
+describe('spells a subclass feature names (Nimble 0.12)', () => {
+	const BURN = 'Compendium.nimble.nimble-class-features.Item.m3KpIGtU5NakzDIe';
+
+	it("We'll ALL Burn! gives the Codex Pyroclasm in place of the official one", async () => {
+		await setupWorld();
+		expect(grantRules(await fromUuid(BURN))[0].uuids).toEqual(['Compendium.blue-codex-package.blue-codex-spells.Item.9RdeEWC445zdQB2t']);
+	});
+
+	it('Codex magic off: the official Pyroclasm stays', async () => {
+		await setupWorld({ replaceSpells: false });
+		expect(grantRules(await fromUuid(BURN))[0].uuids).toEqual(grantRules(rawDoc(BURN))[0].uuids);
+	});
+});

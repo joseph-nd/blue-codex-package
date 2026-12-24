@@ -7,7 +7,7 @@
  * turret, Activate Turret runs a turret action from the Engineer, Auto Deploy!
  * turrets activate on deploy too, and Enhanced Formula reaches the Healing Turret.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
 	actionsOf,
 	DOCS,
@@ -275,6 +275,16 @@ describe('Auto Deploy!', () => {
 	});
 });
 
+describe('Auto Deploy! with two GMs', () => {
+	it('deploys for the GM who starts the combat, active GM or not', async () => {
+		const { env, actor, scene, combat, combatant } = await engineerWorld({ level: 7, items: [owned(DOCS.autoDeploy)] });
+		combatant.token = scene.tokens.find((t) => t.actorId === actor.id);
+		env.game.users.activeGM = { id: 'otherGM000000000', name: 'Second GM', isGM: true, active: true, isSelf: false };
+		await env.Hooks.callAllAsync('combatStart', combat, { round: 1, turn: 0 });
+		await vi.waitFor(() => expect(turretsOf(scene, actor)).toHaveLength(1));
+	});
+});
+
 describe('Enhanced Formula reaches the Healing Turret', () => {
 	it('+3 on Healing Pulse (on top of INT) and on Overflow', async () => {
 		const { h, actor, scene } = await engineerWorld({ level: 7, items: [owned(DOCS.enhancedFormula)] });
@@ -338,5 +348,34 @@ describe('Turret Deployed!: out of scrap, and the 1/turn counter on the card', (
 		const [card] = env.ChatMessage.created.slice(before);
 		expect(card.content).toMatch(/Turret Deployed!: no 1\/turn limit \(Master Technician\)\./);
 		expect(poolCurrent(deployed, 'turret-deployed-turn')).toBe(1);
+	});
+});
+
+describe('Tool Wrench: recalling a turret', () => {
+	// Nimble 0.12 charges the use, posts the card, and only then fires `useItem`.
+	async function recall({ charged = true, cardDelayMs = 0 } = {}) {
+		const { env, h, scene, actor, deployed } = await deployWorld({ items: [owned(DOCS.toolWrench)] });
+		await h.summonActivationBlocked(deployed);
+		const [turret] = turretsOf(scene, actor);
+		const wrench = actor.items.find((item) => item.name === 'Tool Wrench');
+		const scrap = poolCurrent(actor, 'actor:toolbelt');
+		env.dialogs.answerWhen('Recall Turret', true);
+		if (charged) env.Hooks.callAll('nimble.chargePool.consumed', { item: wrench, actor, consumption: [{ poolId: 'actor:toolbelt', cost: 1 }] });
+		const now = Date.now();
+		const clock = vi.spyOn(Date, 'now').mockReturnValue(now + cardDelayMs);
+		try {
+			await env.Hooks.callAllAsync('nimble.useItem', wrench, null, { targets: [turret] });
+		} finally {
+			clock.mockRestore();
+		}
+		return { turrets: turretsOf(scene, actor), gained: poolCurrent(actor, 'actor:toolbelt') - scrap };
+	}
+
+	it('gives back the scrap the use was charged, however long the card took', async () => {
+		await expect(recall({ cardDelayMs: 6000 })).resolves.toEqual({ turrets: [], gained: 1 });
+	});
+
+	it('gives nothing back when the use was not charged', async () => {
+		await expect(recall({ charged: false })).resolves.toEqual({ turrets: [], gained: 0 });
 	});
 });

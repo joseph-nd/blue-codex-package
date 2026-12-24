@@ -4,7 +4,7 @@
 	"img": "modules/blue-codex-package/assets/items/engineer/kits/grenade-kit.webp",
 	"system": {
 		"macro": "",
-		"identifier": "flame-grenade",
+		"identifier": "",
 		"rules": [
 			{
 				"type": "chargeConsumer",

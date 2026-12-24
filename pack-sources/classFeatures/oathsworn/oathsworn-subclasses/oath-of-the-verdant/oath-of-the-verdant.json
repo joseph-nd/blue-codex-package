@@ -32,7 +32,7 @@
 				"width": 1
 			}
 		},
-		"description": "<p>You no longer know Radiant spells, you instead know Nature spells. Your Radiant Judgement becomes Nature&rsquo;s Judgment and can deal Acid or Poison damage. You ignore Slowed Terrain from natural sources like dense underbrush and your own Nature spells.</p>",
+		"description": "<p>You no longer know Radiant spells, you instead know Nature spells. Your Radiant Judgement becomes Nature’s Judgment and can deal Acid or Poison damage. You ignore Slowed Terrain from natural sources like dense underbrush and your own Nature spells.</p>",
 		"featureType": "class",
 		"class": "oathsworn",
 		"group": "oath-of-the-verdant",

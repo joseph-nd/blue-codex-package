@@ -56,6 +56,16 @@ describe('Shadowfrost', () => {
 		expect(hitIds(spell)).toEqual(['shadowBlastHit1']);
 	});
 
+	it('stands down for a Shadowfrost that Slows by itself (Nimble 0.12), unless Feature Effects is off', async () => {
+		const h = await load();
+		const rules = [{ type: 'applyCondition', condition: 'slowed', trigger: 'onHit', attackOrigin: 'shadow-blast' }];
+		const native = { ...shadowfrost, system: { identifier: 'shadowfrost', rules } };
+		game.settings.get = () => true;
+		expect(h.applyShadowfrost(shadowBlast([native]))).toBeNull();
+		game.settings.get = () => false;
+		expect(h.applyShadowfrost(shadowBlast([native]))).toBeTypeOf('function');
+	});
+
 	it('needs the feature (by name or compendium source), and only touches Shadow Blast', async () => {
 		const h = await load();
 		expect(h.applyShadowfrost(shadowBlast([]))).toBeNull();

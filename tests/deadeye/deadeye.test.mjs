@@ -413,6 +413,16 @@ describe('Impossible Angle', () => {
 		expect(env.ChatMessage.created.at(-1).content).toContain('3d20 = <strong>60</strong>');
 	});
 
+	it('the passive of the same name on the Nim+ Tools of the Trickshot stays a plain card: no attack, nothing blocked', async () => {
+		const passive = deadeye('impossible-angle');
+		passive.system = { ...passive.system, group: 'tools-of-the-trickshot', rules: [] };
+		const { h, item } = await world({ level: 15, features: [passive], weapons: [IMPROVISED] });
+		const weapon = item('Improvised Weapon');
+		weapon.activate = vi.fn();
+		expect(await h.prepareDeadeyeActivation(item('Impossible Angle'), {})).toBeNull();
+		expect(weapon.activate).not.toHaveBeenCalled();
+	});
+
 	it('no thrown weapon: warned and blocked', async () => {
 		const { env, h, item } = await world({ level: 15, features: [angle()], weapons: [] });
 		expect(await h.prepareDeadeyeActivation(item('Impossible Angle'), {})).toEqual({ blocked: true });

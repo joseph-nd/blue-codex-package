@@ -4,7 +4,7 @@
 	"img": "modules/blue-codex-package/assets/companions/turret-flame.webp",
 	"system": {
 		"macro": "",
-		"identifier": "turret-flame",
+		"identifier": "",
 		"rules": [],
 		"activation": {
 			"acquireTargetsFromTemplate": false,

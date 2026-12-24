@@ -4,7 +4,7 @@
 	"img": "modules/blue-codex-package/assets/items/engineer/kits/med-kit.webp",
 	"system": {
 		"macro": "",
-		"identifier": "cleansing-mist",
+		"identifier": "",
 		"rules": [
 			{
 				"type": "chargeConsumer",

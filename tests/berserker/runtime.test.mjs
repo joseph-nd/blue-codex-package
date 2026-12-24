@@ -132,6 +132,8 @@ describe('Battle Hymn', () => {
 		const { h, actor, token, combat, near } = await skaldWorld();
 		await h.cbzSingBattleHymn(actor, [{ verse: 'pride', index: 0 }]);
 		expect(hymnEffects(near)).toHaveLength(1);
+		// Nimble 0.12 must not end it at the turn start as well: two deletes of one effect throw.
+		expect(hymnEffects(near)[0].duration.expiry).toBe('combatEnd');
 		await h.cbzOnTurnStart({ actor, token, parent: combat });
 		expect(hymnEffects(near)).toEqual([]);
 		expect(actor.flags[MODULE_ID]?.codexBerserker?.hymn).toBeUndefined();
@@ -557,6 +559,27 @@ describe('Lycan', () => {
 		await startRaging(actor);
 		await h.prepareCodexBerserkerActivation(item('Battleaxe'), {});
 		expect(env.notifications.messages('info').at(-1)).toMatch(/cannot wield weapons/);
+	});
+
+	it('Feral Pounce counts a real token move: x and y of the document follow the animation, `_source` does not', async () => {
+		const { env, h, actor, token, combat } = await berserkerWorld({ features: [codex('lycan', 'feral-pounce')], weapons: [BITE], fury: [2] });
+		combat.combatant = { actorId: actor.id, actor };
+		await startRaging(actor);
+		h.installCodexBerserker();
+		const start = { x: token.x, y: token.y };
+		token._source = { ...start };
+		const moveTo = async (x) => {
+			const options = {};
+			env.Hooks.callAll('preUpdateToken', token, { x }, options);
+			token._source.x = x; // token.x stays behind until the animation ends
+			env.Hooks.callAll('updateToken', token, { x }, options, env.game.user.id);
+			await new Promise((resolve) => setTimeout(resolve, 0));
+		};
+		const pounces = () => actor.effects.some((e) => e.flags[MODULE_ID]?.codexBerserker?.pounce);
+		await moveTo(start.x + 200);
+		expect(pounces()).toBe(false);
+		await moveTo(start.x + 300);
+		expect(pounces()).toBe(true);
 	});
 
 	it('Feral Pounce: 3 spaces moved while Raging → next attack +LVL, then a Prone offer on the hit', async () => {

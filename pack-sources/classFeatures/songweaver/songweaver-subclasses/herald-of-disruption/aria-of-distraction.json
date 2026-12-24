@@ -32,7 +32,7 @@
 				"width": 1
 			}
 		},
-		"description": "<p>(1/encounter) <em>2 Actions.</em> On a failed WIL save, targets that hear you become Enthralled by you, 2 turns. On success, inflict Dazed.</p><p><em>Enthralled. Target cannot see, attack, or interact with creatures that aren't you. Others still affect them, but during their turn, you are their primary target. Anything &ldquo;out of the ordinary&rdquo; to them is rationalized.</em></p>",
+		"description": "<p>(1/encounter) <em>2 Actions.</em> On a failed WIL save, targets that hear you become Enthralled by you, 2 turns. On success, inflict Dazed.</p><p><em>Enthralled. Target cannot see, attack, or interact with creatures that aren't you. Others still affect them, but during their turn, you are their primary target. Anything “out of the ordinary” to them is rationalized.</em></p>",
 		"featureType": "class",
 		"class": "songweaver",
 		"group": "lyrical-weaponry",

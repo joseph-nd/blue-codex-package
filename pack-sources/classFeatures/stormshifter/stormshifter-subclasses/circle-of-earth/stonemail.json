@@ -32,7 +32,7 @@
 				"width": 1
 			}
 		},
-		"description": "<p>When you cast an Earth spell, you gain 3 x tier Armor and you can&amp;rsquo;t be moved against your will until the end of your next turn.</p>",
+		"description": "<p>When you cast an Earth spell, you gain 3 x tier Armor and you can’t be moved against your will until the end of your next turn.</p>",
 		"featureType": "class",
 		"class": "stormshifter",
 		"group": "circle-of-earth",

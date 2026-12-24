@@ -4,7 +4,7 @@
 	"img": "modules/blue-codex-package/assets/companions/turret-thumper.webp",
 	"system": {
 		"macro": "",
-		"identifier": "turret-thumper",
+		"identifier": "",
 		"rules": [],
 		"activation": {
 			"acquireTargetsFromTemplate": false,

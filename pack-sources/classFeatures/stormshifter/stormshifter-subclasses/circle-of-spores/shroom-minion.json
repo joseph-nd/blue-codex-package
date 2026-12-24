@@ -1,10 +1,10 @@
 {
-	"name": "&lsquo;Shroom Minion",
+	"name": "‘Shroom Minion",
 	"type": "feature",
 	"img": "modules/blue-codex-package/assets/features/stormshifter/circle-of-spores/shroom-minion.webp",
 	"system": {
 		"macro": "",
-		"identifier": "shroom-minion",
+		"identifier": "",
 		"rules": [],
 		"activation": {
 			"acquireTargetsFromTemplate": false,
@@ -54,7 +54,7 @@
 				"width": 1
 			}
 		},
-		"description": "When you kill a creature of your level or lower, you can reanimate it as a d8 &lsquo;Shroom Minion for free. &lsquo;Shroom Minions follow all normal minion rules but only last until the end of the encounter. You can have up to KEY or LVL minions, whichever is lower. You can use 1 Action to command all to do the following: <strong>Attack | Move:</strong> 6 then, Damage: 1d8 each.",
+		"description": "When you kill a creature of your level or lower, you can reanimate it as a d8 ‘Shroom Minion for free. ‘Shroom Minions follow all normal minion rules but only last until the end of the encounter. You can have up to KEY or LVL minions, whichever is lower. You can use 1 Action to command all to do the following: <strong>Attack | Move:</strong> 6 then, Damage: 1d8 each.",
 		"featureType": "class",
 		"class": "stormshifter",
 		"group": "circle-of-spores",

@@ -163,7 +163,7 @@
 			"img": "modules/blue-codex-package/assets/spells/radiance/radiant/summon-lifebinding-spirit.webp",
 			"system": {
 				"macro": "",
-				"identifier": "lifebinding-spirit-harm",
+				"identifier": "",
 				"rules": [],
 				"activation": {
 					"acquireTargetsFromTemplate": false,
@@ -248,7 +248,7 @@
 			"img": "modules/blue-codex-package/assets/spells/radiance/radiant/summon-lifebinding-spirit.webp",
 			"system": {
 				"macro": "",
-				"identifier": "lifebinding-spirit-mend",
+				"identifier": "",
 				"rules": [],
 				"activation": {
 					"acquireTargetsFromTemplate": false,
@@ -323,7 +323,7 @@
 			"img": "modules/blue-codex-package/assets/spells/radiance/radiant/summon-lifebinding-spirit.webp",
 			"system": {
 				"macro": "",
-				"identifier": "spirit-courage",
+				"identifier": "",
 				"rules": [],
 				"activation": {
 					"acquireTargetsFromTemplate": false,
@@ -399,7 +399,7 @@
 			"img": "modules/blue-codex-package/assets/spells/radiance/radiant/summon-lifebinding-spirit.webp",
 			"system": {
 				"macro": "",
-				"identifier": "spirit-twist-fate",
+				"identifier": "",
 				"rules": [],
 				"activation": {
 					"acquireTargetsFromTemplate": false,
@@ -461,7 +461,7 @@
 			"img": "modules/blue-codex-package/assets/spells/radiance/radiant/summon-lifebinding-spirit.webp",
 			"system": {
 				"macro": "",
-				"identifier": "spirit-wild-bloom",
+				"identifier": "",
 				"rules": [],
 				"activation": {
 					"acquireTargetsFromTemplate": false,
@@ -521,7 +521,7 @@
 			"img": "modules/blue-codex-package/assets/spells/radiance/radiant/summon-lifebinding-spirit.webp",
 			"system": {
 				"macro": "",
-				"identifier": "spirit-cloaked",
+				"identifier": "",
 				"rules": [],
 				"activation": {
 					"acquireTargetsFromTemplate": false,
@@ -583,7 +583,7 @@
 			"img": "modules/blue-codex-package/assets/spells/radiance/radiant/summon-lifebinding-spirit.webp",
 			"system": {
 				"macro": "",
-				"identifier": "spirit-reap",
+				"identifier": "",
 				"rules": [],
 				"activation": {
 					"acquireTargetsFromTemplate": false,
@@ -673,7 +673,7 @@
 			"img": "modules/blue-codex-package/assets/spells/radiance/radiant/summon-lifebinding-spirit.webp",
 			"system": {
 				"macro": "",
-				"identifier": "spirit-share-vitality",
+				"identifier": "",
 				"rules": [],
 				"activation": {
 					"acquireTargetsFromTemplate": false,
@@ -749,7 +749,7 @@
 			"img": "modules/blue-codex-package/assets/spells/radiance/radiant/summon-lifebinding-spirit.webp",
 			"system": {
 				"macro": "",
-				"identifier": "spirit-misfortune",
+				"identifier": "",
 				"rules": [],
 				"activation": {
 					"acquireTargetsFromTemplate": false,

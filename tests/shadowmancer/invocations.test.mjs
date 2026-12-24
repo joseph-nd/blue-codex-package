@@ -119,8 +119,20 @@ describe('Hyperfixation / Shadow Spear: advantage at roll time', () => {
 		});
 		shadowBlast.activate = (opts) => h.runWrappedActivate.call(shadowBlast, original, opts);
 		await shadowBlast.activate({ rollMode: 0 });
-		expect(seen).toEqual([2]); // one blast (the official card has no extra blasts)
+		// One blast; Shadow Spear counts 2: Nimble's own "Prone, ranged attack" line takes one back.
+		expect(seen).toEqual([3]);
 		expect(env.notifications.messages('info').at(-1)).toMatch(/Hyperfixation: \+1 advantage.*Shadow Spear: advantage vs Prone Goblin/);
+	});
+
+	it('Shadow Spear with several targets: +1 only, Nimble adds no Prone line then', async () => {
+		const { env, h, actor, scene, shadowBlast } = await shadowmancerWorld({ level: 7 });
+		await giveFeature(actor, 'Shadow Spear');
+		const prone = placeEnemy(env, scene, 'Goblin', [5, 5], { statuses: ['prone'] });
+		const other = placeEnemy(env, scene, 'Goblin 2', [6, 5]);
+		target(env, prone);
+		expect(h.shadowmancerAttackAdvantage(shadowBlast, prone).stacks).toBe(2);
+		target(env, prone, other);
+		expect(h.shadowmancerAttackAdvantage(shadowBlast, prone).stacks).toBe(1);
 	});
 });
 
@@ -465,6 +477,28 @@ describe('Eldritch Usurper: the Greater Shadow (0.2, L20)', () => {
 		const config = h.greaterShadowSummonConfig(summonFlag(summonShadow));
 		expect(config.template).toBe('greater-shadow');
 		expect(config.featureBoosts.find((b) => b.name === 'Shadow Magus').formulaOverride).toBe('5d10');
+	});
+
+	it("The Consuming Dark (Nim+'s Pact of the Void) turns the selected Shadow into a Greater Shadow where it stands", async () => {
+		const { env, h, actor, scene } = await usurperWorld();
+		const shadow = placeShadow(env, scene, actor, [2, 1], { combatId: env.game.combat.id });
+		const other = placeShadow(env, scene, actor, [3, 1], { combatId: env.game.combat.id });
+		const feature = await giveFeature(actor, 'The Consuming Dark', { pool: 'the-consuming-dark', current: 1, max: 1 });
+		// Nothing selected: left to Nim+, nothing planned.
+		await expect(h.shadowmancerFeatureActivationBlocked(feature)).resolves.toBe(false);
+		await h.handleShadowmancerFeatureUsed(feature);
+		expect(summonsOf(scene, actor)).toHaveLength(2);
+
+		const { x, y } = shadow;
+		const before = globalThis.canvas;
+		globalThis.canvas = { ...before, tokens: { ...before?.tokens, controlled: [{ document: shadow }] } };
+		await expect(h.shadowmancerFeatureActivationBlocked(feature)).resolves.toBe(false);
+		await h.handleShadowmancerFeatureUsed(feature);
+		globalThis.canvas = before;
+		expect(summonsOf(scene, actor).map((t) => t.id)).toEqual([other.id]);
+		const [greater] = summonsOf(scene, actor, 'greater-shadow');
+		expect([greater.x, greater.y]).toEqual([x, y]);
+		expect(greater.actor.items[0].system.activation.effects[0].formula).toBe('5d12');
 	});
 
 	it('using the feature itself (its chargeConsumer pays) summons one in combat; refused outside combat', async () => {

@@ -4,7 +4,7 @@
 	"img": "modules/blue-codex-package/assets/items/engineer/kits/elixir-gun.webp",
 	"system": {
 		"macro": "",
-		"identifier": "glob-shot",
+		"identifier": "",
 		"rules": [
 			{
 				"type": "chargeConsumer",

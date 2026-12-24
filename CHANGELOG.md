@@ -5,7 +5,38 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.14.0] - 2026-12-24
+
+### Changed
+- **Blue Codex now needs Nimble 0.12.0.** Nimble 0.12 changes your world's data when you first open the world, and there
+  is no way back: back up your world first.
+
+### Fixed
+- **A Specter can cast its tiered spells.** Nimble refused all of them as "above your highest unlocked spell tier (0)".
+- **Fiendish Boon counts once.** Nimble 0.12's world update adds the invocation's effects to heroes who already had them
+  from Blue Codex: two abilities raised and 2 Hit Dice lost. The extra pair goes, and the ability you chose stays.
+- **Codex Luminaries and Champions get the right number of picks** on Nim+'s Shepherd and Commander. They were offered
+  extra Sacred Graces and Combat Tactics at levels where those classes give none. Extra picks already on a hero stay
+  until you remove them.
+- **Spells that a feature names arrive as their Codex version** (We'll ALL Burn! gives Pyroclasm) with Codex magic on.
+- **Shadowmancer:** Shadow Spear has advantage against a Prone target (it was a straight roll), The Consuming Dark and
+  Divine Bestowal of Nim+'s pacts work on Codex Shadows, and Shadowfrost no longer puts Slowed on twice.
+- **Players can summon without the GM's help** (a GM must be online): Summon Shadow, both Lifebinding Spirits, Reanimated
+  Soul, Eldritch Usurper, The Consuming Dark and Swarming Shadows put their token on the scene, and the player owns it.
+  Before, a player paid the cost and nothing appeared. Spirits and minions also leave the scene when a player recasts,
+  rests or uses the last heal.
+- **A Safe Rest** ends the Lifebinding Spirit of the hero who rests, not everybody's.
+- **Vicious Mockery's** mark and the Specter's Lingering button work for players. Lingering no longer costs mana when
+  the creature is gone.
+- **Leeching Dark** heals you when its damage drops a hero to 0 HP.
+- **Path of the Lycan:** Feral Pounce counts your movement when the GM is watching the scene.
+- **The Skald's Battle Hymn** ends without an error on the GM's screen.
+- **Engineer:** recalling a turret with the Tool Wrench always gives its scrap back, and Auto Deploy! works whichever GM
+  starts the fight.
+- **Deadeye:** Nim+'s Impossible Angle (Tools of the Trickshot) is no longer taken for the Deadeye's and makes no attack.
+- **"Refresh Codex class content"** is back in the menu of Nimble's new character sheet.
+- **Item texts** no longer show codes like "&middot;" in the inventory.
+- **Updraft's** Restrained effect has its icon.
 
 ## [0.13.2] - 2026-12-05
 

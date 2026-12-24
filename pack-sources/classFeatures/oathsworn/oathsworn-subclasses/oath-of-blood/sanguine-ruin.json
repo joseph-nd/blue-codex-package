@@ -32,7 +32,7 @@
 				"width": 1
 			}
 		},
-		"description": "<p>(1/Safe Rest) When you use Ender&rsquo;s Judgment, you can regain HP equal to the full damage dealt.</p>",
+		"description": "<p>(1/Safe Rest) When you use Ender’s Judgment, you can regain HP equal to the full damage dealt.</p>",
 		"featureType": "class",
 		"class": "oathsworn",
 		"group": "oath-of-blood",

@@ -27,6 +27,7 @@ export const DOCS = {
 	coordinatedAssault: 'classFeatures/engineer/engineer-subclasses/mechanist/coordinated-assault.json',
 	enhancedFormula: 'classFeatures/engineer/engineer-subclasses/alchemist/enhanced-formula.json',
 	potentConcoction: 'classFeatures/engineer/engineer-subclasses/alchemist/potent-concoction.json',
+	toolWrench: 'items/engineer/gadgets/tool-wrench.json',
 	pistol: 'items/engineer/firearms/pistol.json',
 	rifle: 'items/engineer/firearms/rifle.json',
 	medKit: 'items/engineer/kits/med-kit.json',

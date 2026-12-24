@@ -149,7 +149,7 @@
 			"img": "modules/blue-codex-package/assets/companions/turret-rifle.webp",
 			"system": {
 				"macro": "",
-				"identifier": "rifle-turret-fire",
+				"identifier": "",
 				"rules": [],
 				"activation": {
 					"acquireTargetsFromTemplate": false,
@@ -222,7 +222,7 @@
 			"img": "modules/blue-codex-package/assets/companions/turret-rifle.webp",
 			"system": {
 				"macro": "",
-				"identifier": "rifle-turret-toolbelt",
+				"identifier": "",
 				"rules": [],
 				"activation": {
 					"acquireTargetsFromTemplate": false,

@@ -149,7 +149,7 @@
 			"img": "modules/blue-codex-package/assets/companions/undead-minion.webp",
 			"system": {
 				"macro": "",
-				"identifier": "undead-minion-attack",
+				"identifier": "",
 				"rules": [],
 				"activation": {
 					"acquireTargetsFromTemplate": false,

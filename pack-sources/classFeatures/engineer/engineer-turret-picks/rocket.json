@@ -4,7 +4,7 @@
 	"img": "modules/blue-codex-package/assets/companions/turret-rocket.webp",
 	"system": {
 		"macro": "",
-		"identifier": "turret-rocket",
+		"identifier": "",
 		"rules": [],
 		"activation": {
 			"acquireTargetsFromTemplate": false,

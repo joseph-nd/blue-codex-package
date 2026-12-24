@@ -32,7 +32,7 @@
 				"width": 1
 			}
 		},
-		"description": "<p>(1/Safe Rest) When you cast Rejuvenation Spirit, it affects your entire aura instead. The spell lasts 1 minute and no longer has a healing cap. 1/turn, allies that start their turn in your aura or enter it for the first time on a turn automatically regain the spell&rsquo;s HP amount.</p>",
+		"description": "<p>(1/Safe Rest) When you cast Rejuvenation Spirit, it affects your entire aura instead. The spell lasts 1 minute and no longer has a healing cap. 1/turn, allies that start their turn in your aura or enter it for the first time on a turn automatically regain the spell’s HP amount.</p>",
 		"featureType": "class",
 		"class": "oathsworn",
 		"group": "oath-of-the-verdant",

@@ -12,6 +12,10 @@
  * added here as the compendium content is authored.
  */
 
+// First of all: every `activate` wrap in this file sits on this seam (Nimble 0.12).
+import './item-use-seam.mjs';
+import { identifierOf } from './identifier.mjs';
+
 const MODULE_ID = 'blue-codex-package';
 
 // ── Resource undo cards ──────────────────────────────────────────────────────
@@ -44,6 +48,9 @@ const UNDO_FLAG = 'undo';
 const GM_RELAY_FLAG = 'gmRelay';
 const UNDO_HANDLERS = new Map();
 const GM_RELAY_OPS = new Map();
+const RELAY_DONE_OPTION = 'blueCodexRelayDone';
+const RELAY_START_MS = 10000; // the GM's page may begin an askGM request this long after it was sent
+const RELAY_ANSWER_TIMEOUT_MS = 20000; // and the asker waits this long for the answer
 const UNDO_IN_FLIGHT = new Set();
 
 function chargePoolScope() {
@@ -66,7 +73,7 @@ function registerGMRelayOp(op, handler) {
 // (or no GM is online — best effort), otherwise via a hidden whispered message the
 // active GM's client executes and deletes. Fire-and-forget on the relay path
 // (resolves undefined); resolves the op's own result on the direct path.
-async function runAsGM(op, payload = {}) {
+async function runAsGM(op, payload = {}, { requestId, startBy } = {}) {
 	const handler = GM_RELAY_OPS.get(op);
 	if (!handler) throw new Error(`[${MODULE_ID}] unknown GM relay op "${op}"`);
 	const activeGM = game.users?.activeGM ?? null;
@@ -75,9 +82,37 @@ async function runAsGM(op, payload = {}) {
 	await ChatMessage.create({
 		content: '<p><em>Blue Codex: relaying an action to the GM…</em></p>',
 		whisper,
-		flags: { [MODULE_ID]: { [GM_RELAY_FLAG]: { op, payload } } },
+		flags: { [MODULE_ID]: { [GM_RELAY_FLAG]: { op, payload, ...(requestId ? { requestId, startBy } : {}) } } },
 	});
 	return undefined;
+}
+
+// runAsGM for an op whose outcome matters: true once it was done, false when the
+// GM's page refused it, failed or did not answer. The answer travels on the
+// deletion of the relay message. The request carries a last start time: a GM's
+// page that wakes up later drops it, because the player has been told it failed.
+const relayClock = () => game.time?.serverTime ?? Date.now(); // the same on every page
+async function askGM(op, payload = {}, { timeoutMs = RELAY_ANSWER_TIMEOUT_MS } = {}) {
+	const requestId = foundry.utils.randomID();
+	let hookId = null;
+	let timer = null;
+	try {
+		if (game.user?.isGM || !game.users?.activeGM) return (await runAsGM(op, payload)) !== false;
+		const answer = new Promise((resolve) => {
+			hookId = Hooks.on('deleteChatMessage', (message, options) => {
+				if (message?.flags?.[MODULE_ID]?.[GM_RELAY_FLAG]?.requestId === requestId) resolve(options?.[RELAY_DONE_OPTION] === true);
+			});
+			timer = setTimeout(() => resolve(false), timeoutMs);
+		});
+		await runAsGM(op, payload, { requestId, startBy: relayClock() + RELAY_START_MS });
+		return await answer;
+	} catch (error) {
+		console.warn(`[${MODULE_ID}] GM relay "${op}" could not be asked`, error);
+		return false;
+	} finally {
+		if (hookId !== null) Hooks.off('deleteChatMessage', hookId);
+		clearTimeout(timer);
+	}
 }
 
 // Relay permission checks: a relayed op runs with GM authority, so each op
@@ -102,6 +137,11 @@ function userMayActFor(user, actor) {
 	return userOwnsSummonOf(user, actor);
 }
 
+// Stricter: the GM or an owner of the hero itself (an owner of its summon is not enough).
+function userOwnsCaster(user, actor) {
+	return !!user && !!actor && (user.isGM || actor.testUserPermission?.(user, 'OWNER') === true);
+}
+
 // A summoned token may be driven by an owner of its own actor or of its summoner.
 function userMayActForSummon(user, tokenDoc) {
 	if (!user || !tokenDoc) return false;
@@ -121,15 +161,17 @@ Hooks.on('createChatMessage', (message) => {
 	const relay = message?.flags?.[MODULE_ID]?.[GM_RELAY_FLAG];
 	if (!relay || !isActingGM()) return;
 	void (async () => {
+		let done = false;
 		try {
 			const handler = GM_RELAY_OPS.get(relay.op);
-			if (handler) await handler(relay.payload ?? {}, { user: message.author ?? null });
+			if (relay.startBy && relayClock() > relay.startBy) console.warn(`[${MODULE_ID}] GM relay "${relay.op}" came too late and was dropped.`);
+			else if (handler) done = (await handler(relay.payload ?? {}, { user: message.author ?? null })) !== false;
 			else console.warn(`[${MODULE_ID}] unknown GM relay op "${relay.op}"`);
 		} catch (error) {
 			console.error(`[${MODULE_ID}] GM relay op "${relay.op}" failed`, error);
 		} finally {
 			try {
-				await message.delete();
+				await message.delete({ [RELAY_DONE_OPTION]: done });
 			} catch {
 				/* already gone */
 			}
@@ -708,6 +750,8 @@ let codexCoverageSet = null;
 let codexSchoolSet = null;
 /** Set of every spell UUID in the Codex spell pack — same snapshot. */
 let codexSpellUuidSet = null;
+/** `${school}:${name}` → UUID of the Codex spell — same snapshot. */
+let codexSpellByName = new Map();
 let codexCoveragePromise = null;
 
 function isReplaceSpellsEnabled() {
@@ -730,6 +774,7 @@ function ensureCodexCoverage() {
 			const set = new Set();
 			const schools = new Set();
 			const uuids = new Set();
+			const byName = new Map();
 			try {
 				const pack = game.packs?.get?.(CODEX_SPELLS_PACK);
 				if (pack) {
@@ -745,6 +790,7 @@ function ensureCodexCoverage() {
 						if (selected.includes('secretSpell')) continue;
 						set.add(`${school}:${entry?.system?.tier ?? 0}`);
 						schools.add(school);
+						if (uuid) byName.set(`${school}:${spellNameKey(entry.name)}`, uuid);
 					}
 				}
 			} catch (error) {
@@ -753,6 +799,7 @@ function ensureCodexCoverage() {
 			codexCoverageSet = set;
 			codexSchoolSet = schools;
 			codexSpellUuidSet = uuids;
+			codexSpellByName = byName;
 			// Empty/missing pack (e.g. rebuilt while Foundry ran): every official spell
 			// falls back through the coverage rule — tell the GM once.
 			if (set.size === 0 && isReplaceSpellsEnabled()) warnCodexSpellsUnavailable();
@@ -804,24 +851,25 @@ async function maybeInjectSubclassPoolOptions(pack, options, result) {
 	if (pack.collection !== CLASS_FEATURES_PACK) return null;
 	if (!isClassFeatureIndexRequest(options)) return null;
 
-	const bySubclass = await loadPoolOptions();
-	const poolOptions = bySubclass.get(subclassId);
-	if (!poolOptions || poolOptions.length === 0) return null;
+	const poolOptions = await poolOptionsFor(subclassId);
+	if (poolOptions.length === 0) return null;
 
-	const countByUuid = new Map(poolOptions.map((option) => [option.uuid, option.count]));
+	const optionByUuid = new Map(poolOptions.map((option) => [option.uuid, option]));
 
 	const transformed = new foundry.utils.Collection();
 	for (const [key, entry] of result.entries()) {
-		if (entry?.type === 'feature' && countByUuid.has(entry.uuid)) {
-			// Un-hide THIS subclass's pool options and give them the pool's choose-count
-			// so they merge into the base group with the right native "Choose N" (the
-			// options themselves store {}).
+		const option = entry?.type === 'feature' ? optionByUuid.get(entry.uuid) : null;
+		if (option) {
+			// Un-hide THIS subclass's pool options and give them the pool's levels and
+			// choose-count so they merge into the base group with the right native
+			// "Choose N" (the options themselves store {}).
 			transformed.set(key, {
 				...entry,
 				system: {
 					...entry.system,
 					subclass: false,
-					selectionCountByLevel: countByUuid.get(entry.uuid),
+					gainedAtLevels: option.levels,
+					selectionCountByLevel: option.count,
 				},
 			});
 		} else {
@@ -1453,7 +1501,7 @@ function loadPoolOptions() {
 					uuid: entry.uuid,
 					name: entry.name,
 					img: entry.img,
-					identifier: entry.system?.identifier,
+					identifier: identifierOf(entry),
 					poolGroup: pool.group,
 					poolName: pool.name,
 					levels: Array.isArray(pool.levels) ? pool.levels : [],
@@ -1469,11 +1517,80 @@ function loadPoolOptions() {
 	return poolOptionsPromise;
 }
 
+const NIM_PLUS_CLASS_FEATURES_PACK = 'nim-plus-package.nim-plus-class-features';
+
+/**
+ * Levels and choose-counts of the pools as Nim+'s edition of the classes gives them, by group.
+ * The pool flags follow the core classes, and that edition may hand out the same group at other
+ * levels (Sacred Grace: one at 4, 9 and 13, where the core class gives two at 5), so a Codex
+ * option left at the core levels was offered as an extra pick. Nim+ drops the edition that is
+ * switched off from its index, so with the core classes in use this is empty.
+ */
+let editionSchedulesPromise = null;
+function editionPoolSchedules() {
+	// Once per page: Foundry only keeps the last set of index fields, so asking again on every
+	// sheet render would cost a request to the server each time (Nim+'s setting needs a reload).
+	editionSchedulesPromise ??= readEditionPoolSchedules().catch((error) => {
+		console.error(`[${MODULE_ID}] Failed to read the class edition's pool levels`, error);
+		editionSchedulesPromise = null;
+		return new Map();
+	});
+	return editionSchedulesPromise;
+}
+
+async function readEditionPoolSchedules() {
+	const schedules = new Map();
+	const pack = game.packs?.get?.(NIM_PLUS_CLASS_FEATURES_PACK);
+	if (!pack) return schedules;
+	const index = await pack.getIndex({
+		fields: ['system.subclass', 'system.group', 'system.gainedAtLevels', 'system.selectionCountByLevel'],
+	});
+	const mixed = new Set();
+	for (const entry of index) {
+		const { subclass, group, gainedAtLevels: levels, selectionCountByLevel: count } = entry.system ?? {};
+		if (entry.type !== 'feature' || subclass || !group || !levels?.length) continue;
+		const known = schedules.get(group);
+		if (!known) schedules.set(group, { levels: [...levels], count: count ?? {} });
+		// Members with levels of their own are single grants, not a pool (Nim+'s Direbeast Forms).
+		else if (String(known.levels) !== String(levels)) mixed.add(group);
+	}
+	for (const group of mixed) schedules.delete(group);
+	return schedules;
+}
+
+/** A subclass's pool options, at the levels and counts of the class edition in use. */
+async function poolOptionsFor(subclassId) {
+	const options = (await loadPoolOptions()).get(subclassId) ?? [];
+	if (options.length === 0) return options;
+	const schedules = await editionPoolSchedules();
+	return options.map((option) => ({ ...option, ...schedules.get(option.poolGroup) }));
+}
+
+/**
+ * Levels at which the actor's class offers `group` against something else (the Commander's
+ * "another Combat Ability or +1 max Combat Dice" from level 6): no pick of it is owed there.
+ */
+function alternativeLevels(actor, group) {
+	const levels = new Set();
+	for (const item of actor.items ?? []) {
+		if (item.type !== 'feature') continue;
+		const options = item.system?.levelUpOptions ?? [];
+		for (const option of options) {
+			const groups = option.selectionGroups ?? [];
+			if (!groups.includes(group)) continue;
+			for (const level of option.applyAtLevels ?? []) {
+				if (groups.length > 1 || options.some((other) => other !== option && other.applyAtLevels?.includes(level))) levels.add(level);
+			}
+		}
+	}
+	return levels;
+}
+
 function getPrimaryClass(actor) {
 	for (const item of actor.items ?? []) {
 		if (item.type !== 'class') continue;
 		return {
-			classId: item.system?.identifier || item.name?.slugify?.({ strict: true }) || '',
+			classId: identifierOf(item),
 			classLevel: Number(item.system?.classLevel ?? 0) || 0,
 		};
 	}
@@ -1484,7 +1601,7 @@ function getActorSubclassId(actor, classId) {
 	for (const item of actor.items ?? []) {
 		if (item.type !== 'subclass') continue;
 		if (classId && item.system?.parentClass && item.system.parentClass !== classId) continue;
-		return item.system?.identifier || item.name?.slugify?.({ strict: true }) || '';
+		return identifierOf(item);
 	}
 	return '';
 }
@@ -1605,61 +1722,75 @@ async function promptPoolChoice(actor, pool) {
 const poolPromptActive = new Set();
 const poolDeclinedAtLevel = new Map();
 
-async function maybePromptPools(actor) {
-	if (!(actor instanceof Actor) || actor.type !== 'character' || !actor.isOwner) return;
-	if (poolPromptActive.has(actor.id)) return;
+/** The picks this hero still owes, from the items it has right now. */
+async function poolPicksOwed(actor) {
+	const subclassId = getActorSubclassId(actor, getPrimaryClass(actor)?.classId);
+	const poolOptions = subclassId ? await poolOptionsFor(subclassId) : [];
+	// The hero is read after the wait: a pick may have landed meanwhile.
+	const level = getPrimaryClass(actor)?.classLevel ?? 0;
+	if (poolOptions.length === 0 || level < 1) return { level, owed: [] };
+	const options = poolOptions.map((option) => {
+		const alternative = alternativeLevels(actor, option.poolGroup);
+		return { ...option, levels: option.levels.filter((at) => !alternative.has(at)) };
+	});
 
-	const classInfo = getPrimaryClass(actor);
-	if (!classInfo?.classId || classInfo.classLevel < 1) return;
-	const subclassId = getActorSubclassId(actor, classInfo.classId);
-	if (!subclassId) return;
-
-	const bySubclass = await loadPoolOptions();
-	const options = bySubclass.get(subclassId);
-	if (!options || options.length === 0) return;
-
-	const ownedIdentifiers = new Set(
-		(actor.items ?? [])
-			.filter(
-				(item) =>
-					item.type === 'feature' &&
-					foundry.utils.getProperty(item, `flags.${MODULE_ID}.pool`),
-			)
-			.map((item) => item.system?.identifier),
-	);
-
+	const uuids = new Map(options.map((option) => [option.uuid, option.identifier]));
+	const ownedIdentifiers = new Set();
 	// Picks already made in the native level-up GUI count toward a pool even when
 	// they are base-class options (no pool flag), so tally by group membership.
 	const ownedGroupCounts = new Map();
 	for (const item of actor.items ?? []) {
 		if (item.type !== 'feature') continue;
+		if (foundry.utils.getProperty(item, `flags.${MODULE_ID}.pool`)) ownedIdentifiers.add(identifierOf(item));
+		const source = uuids.get(item._stats?.compendiumSource);
+		if (source) ownedIdentifiers.add(source);
 		const group = item.system?.group;
 		if (group) ownedGroupCounts.set(group, (ownedGroupCounts.get(group) ?? 0) + 1);
 	}
+	return { level, owed: owedPools(options, ownedIdentifiers, ownedGroupCounts, level) };
+}
 
-	const owed = owedPools(options, ownedIdentifiers, ownedGroupCounts, classInfo.classLevel);
-	if (owed.length === 0) {
-		poolDeclinedAtLevel.delete(actor.id);
-		return;
-	}
-	if (poolDeclinedAtLevel.get(actor.id) === classInfo.classLevel) return;
+async function maybePromptPools(actor) {
+	if (!(actor instanceof Actor) || actor.type !== 'character' || !actor.isOwner) return;
+	if (poolPromptActive.has(actor.id)) return;
 
+	// Claimed before the first wait: a level-up renders the sheet many times, and every render
+	// that came in while the pool data was still loading would open a window of its own.
 	poolPromptActive.add(actor.id);
 	try {
-		for (const pool of owed) {
+		const { level, owed } = await poolPicksOwed(actor);
+		if (owed.length === 0) {
+			poolDeclinedAtLevel.delete(actor.id);
+			return;
+		}
+		if (poolDeclinedAtLevel.get(actor.id) === level) return;
+
+		const owedNow = async (group) => (await poolPicksOwed(actor)).owed.find((pool) => pool.group === group);
+		for (const { group } of owed) {
+			// eslint-disable-next-line no-await-in-loop
+			const pool = await owedNow(group);
+			if (!pool) continue;
 			// eslint-disable-next-line no-await-in-loop
 			const chosen = await promptPoolChoice(actor, pool);
 			if (chosen.length === 0) {
 				// User cancelled — remember the level so we don't nag until they level again.
-				poolDeclinedAtLevel.set(actor.id, classInfo.classLevel);
+				poolDeclinedAtLevel.set(actor.id, level);
 				break;
 			}
-			for (const option of chosen) {
+			// The window can stand open for long, and another owner with the sheet open has one
+			// too: grant only what is still owed and not yet on the hero.
+			// eslint-disable-next-line no-await-in-loop
+			const still = await owedNow(group);
+			const available = new Set(still?.available.map((option) => option.uuid));
+			const granted = chosen.filter((option) => available.has(option.uuid)).slice(0, still?.need ?? 0);
+			for (const option of granted) {
 				// eslint-disable-next-line no-await-in-loop
 				await grantPoolOption(actor, option);
 			}
 			ui.notifications?.info(
-				`${actor.name} gained ${chosen.map((o) => o.name).join(', ')}.`,
+				granted.length > 0
+					? `${actor.name} gained ${granted.map((o) => o.name).join(', ')}.`
+					: `${actor.name} already has its ${pool.name} picks.`,
 			);
 		}
 	} finally {
@@ -1704,7 +1835,7 @@ function loadAutoGrantFeatures() {
 				bySubclass.get(system.group).push({
 					uuid: entry.uuid,
 					name: entry.name,
-					identifier: system.identifier,
+					identifier: identifierOf(entry),
 					levels,
 				});
 			}
@@ -1749,6 +1880,8 @@ async function backfillAutoGrants(actor) {
 	);
 	if (missing.length === 0) return;
 
+	// Another render may have started this while the feature list loaded.
+	if (autoGrantActive.has(actor.id)) return;
 	autoGrantActive.add(actor.id);
 	try {
 		const docs = await Promise.all(missing.map((feature) => fromUuid(feature.uuid)));
@@ -1962,8 +2095,8 @@ const CLASS_SPELL_CHOICE = {
 //                 Nim+ 0.2 copy), e.g. Shadowmastery's "nothing to choose" note.
 // Independently of this table, a uuid-only grant (any feature, any class) of an
 // official core spell the Codex replaces — same test as the preCreateItem block —
-// is dropped from the rule, so the dialogs never preview a spell that would be
-// blocked on creation.
+// is replaced by the Codex spell of the same school and name, or dropped from the
+// rule, so the dialogs never preview a spell that would be blocked on creation.
 // My Buddy!'s appended note under Codex magic (see featureNotes below). The
 // `data-blue-codex-note="my-buddy"` marker also lets the refresh tool swap the
 // earlier "cannot cast it until level 2" note on already-owned copies.
@@ -2124,6 +2257,9 @@ async function remapGrantUuids(uuids, cfg, classId) {
 			isOfficialCoreSpell(uuid, doc.flags) &&
 			codexReplacesOfficialSpell(doc.system?.school, doc.system?.tier ?? 0, classId)
 		) {
+			// Nimble 0.12 features name the spells they give (We'll ALL Burn! → Pyroclasm): the Codex spell of that name.
+			const twin = codexSpellByName.get(`${doc.system.school}:${spellNameKey(doc.name)}`);
+			if (twin) out.push(twin);
 			continue;
 		}
 		out.push(uuid);
@@ -2306,6 +2442,7 @@ function getLevelUpSwapDroppedSchools() {
 // level-up dialog so the native preview/grant can see the swapped schools, then
 // is removed — it never persists on the sheet.
 const SWAP_GRANT_CARRIER_FLAG = 'swapGrantCarrier';
+const SWAP_GRANT_CARRIER_MAKER_FLAG = 'swapGrantCarrierBy'; // id of the user whose level-up made it
 
 /**
  * Build `grantSpells auto` rules that grant every Codex spell of `schools` up to
@@ -2362,7 +2499,7 @@ async function createSwapGrantCarrier(actor, subclassId) {
 				name: "Blue's Codex Spellcasting",
 				type: 'feature',
 				system: { rules: buildSwapGrantRules(stored.schools) },
-				flags: { [MODULE_ID]: { [SWAP_GRANT_CARRIER_FLAG]: true } },
+				flags: { [MODULE_ID]: { [SWAP_GRANT_CARRIER_FLAG]: true, [SWAP_GRANT_CARRIER_MAKER_FLAG]: game.user?.id ?? null } },
 			},
 		]);
 		return created?.id ?? null;
@@ -2375,12 +2512,15 @@ async function createSwapGrantCarrier(actor, subclassId) {
 /**
  * Remove any leftover carrier features (e.g. from a crash or forced reload mid
  * level-up). Skips the actor currently leveling — that carrier is live and owned
- * by the triggerLevelUp wrapper's own cleanup.
+ * by the triggerLevelUp wrapper's own cleanup. This runs on every page that has
+ * the sheet open, so it also leaves a carrier alone while the user who made it is
+ * online (their level-up window may still be open; after a reload their own page
+ * sweeps it), and does nothing on a page that does not own the actor.
  */
 const carrierSweepInFlight = new Set();
 
 async function sweepStaleGrantCarriers(actor) {
-	if (levelUpContext?.actorId === actor.id) return;
+	if (!actor.isOwner || levelUpContext?.actorId === actor.id) return;
 	if (carrierSweepInFlight.has(actor.id)) return;
 	carrierSweepInFlight.add(actor.id);
 	try {
@@ -2388,6 +2528,10 @@ async function sweepStaleGrantCarriers(actor) {
 			.filter((item) =>
 				foundry.utils.getProperty(item, `flags.${MODULE_ID}.${SWAP_GRANT_CARRIER_FLAG}`),
 			)
+			.filter((item) => {
+				const maker = foundry.utils.getProperty(item, `flags.${MODULE_ID}.${SWAP_GRANT_CARRIER_MAKER_FLAG}`);
+				return !maker || maker === game.user?.id || !game.users?.get?.(maker)?.active;
+			})
 			.map((item) => item.id)
 			.filter((id) => actor.items.get(id));
 		if (stale.length === 0) return;
@@ -2853,6 +2997,7 @@ async function classSpellRemapSync(actor) {
 	const stored = actor.getFlag(MODULE_ID, 'classSchools');
 	const isNew = !stored || stored.classId !== classInfo.classId;
 
+	if (classRemapActive.has(actor.id)) return;
 	classRemapActive.add(actor.id);
 	try {
 		// Self-heal characters already hit by the earlier double-grant: collapse any
@@ -3314,13 +3459,22 @@ function getDisadvantageMarks(actor) {
 
 // Drop a tracking ActiveEffect that flags the target's next attack as
 // disadvantaged. Idempotent (one mark at a time — you can't be "more" than
-// disadvantaged on a single next attack). Requires permission to edit the
-// target actor; in single-GM play the acting client is the GM so this always
-// succeeds. In multiplayer, a player targeting an actor they don't own can't
-// create the effect — it degrades to the reminder note on the spell's chat card.
+// disadvantaged on a single next attack). Only an owner of the target may write
+// the effect, so a player who hits somebody else's creature asks the acting GM's
+// page for it ('disadvantageMark'); when that fails they are told to note it.
+// Resolves false when the mark could not be placed.
 async function applyDisadvantageNextAttack(targetActor, sourceItem) {
-	if (!targetActor) return;
-	if (getDisadvantageMarks(targetActor).length) return;
+	if (!targetActor || getDisadvantageMarks(targetActor).length) return true;
+	if (!targetActor.isOwner && !game.user?.isGM) {
+		const targetUuid = targetActor.token?.uuid ?? targetActor.uuid;
+		const done = Boolean(game.users?.activeGM) && (await askGM('disadvantageMark', { itemUuid: sourceItem?.uuid, targetUuid }));
+		if (!done) {
+			ui.notifications?.warn(
+				`${sourceItem?.name ?? 'The hit'}: the GM's page did not place the mark. Note by hand that ${targetActor.name} has disadvantage on its next attack.`,
+			);
+		}
+		return done;
+	}
 	const effectData = {
 		name: sourceItem?.name ?? 'Disadvantage (Next Attack)',
 		img: sourceItem?.img ?? 'icons/svg/downgrade.svg',
@@ -3336,14 +3490,26 @@ async function applyDisadvantageNextAttack(targetActor, sourceItem) {
 	};
 	try {
 		await targetActor.createEmbeddedDocuments('ActiveEffect', [effectData]);
+		return true;
 	} catch (error) {
 		console.warn(
 			`[${MODULE_ID}] Could not apply "disadvantage on next attack" to ${targetActor?.name}` +
-				' (insufficient permission?); relying on the chat-card reminder instead.',
+				'; relying on the chat-card reminder instead.',
 			error,
 		);
+		return false;
 	}
 }
+
+registerGMRelayOp('disadvantageMark', async ({ itemUuid, targetUuid }, { user } = {}) => {
+	const item = itemUuid ? fromUuidSync(itemUuid) : null;
+	if (!userOwnsCaster(user, item?.actor)) return relayDenied('disadvantageMark', user, item?.actor?.name ?? itemUuid);
+	if (!getItemOnHitAutomations(item).some((automation) => automation?.type === DISADVANTAGE_MARK_FLAG)) {
+		return relayDenied('disadvantageMark', user, `${item.name} (it has no such effect)`);
+	}
+	const target = resolveActorByUuid(targetUuid);
+	return target ? applyDisadvantageNextAttack(target, item) : false;
+});
 
 // Maps an on-hit automation type to the function that applies it to a target.
 const ON_HIT_APPLIERS = {
@@ -3372,9 +3538,9 @@ async function onItemUsed(item, _chatCard, context) {
 	}
 	// Summon spells spawn their companion after the cast resolves; summoned
 	// healers spend a heal charge when their Cure resolves. Both are independent
-	// of the on-hit path and each degrade to a console.warn (single-GM play).
+	// of the on-hit path and each degrade to a console.warn.
 	try {
-		await handleSummonSpawn(item, context);
+		await summonFromCast(item, context);
 	} catch (error) {
 		console.warn(`[${MODULE_ID}] summon spawn failed`, error);
 	}
@@ -4117,7 +4283,15 @@ function computeSummonSpawnPosition(actor, scene) {
 
 // Shared teardown for a single summoned token: delete it, clear the caster's
 // matching unique-tracking flag, and (optionally) narrate why. Fully null-safe.
+// Resolves false when the token is still there.
 async function dismissSummon(tokenDoc, { reason, summonerActor, template } = {}) {
+	const by = tokenDoc ? whoPlacesTokens() : 'self';
+	if (by !== 'self') {
+		const done = by === 'gm' && (await askGM('dismissSummon', { tokenUuid: tokenDoc.uuid, reason: reason ?? '' }));
+		if (!done) ui.notifications?.warn(`${tokenDoc.name} is still on the scene: ask the GM to remove it.`);
+		return done;
+	}
+	let gone = !tokenDoc;
 	try {
 		const flag = getTokenSummonFlag(tokenDoc);
 		const tmpl = template ?? flag?.template;
@@ -4127,6 +4301,7 @@ async function dismissSummon(tokenDoc, { reason, summonerActor, template } = {})
 		if (tokenDoc) {
 			try {
 				await tokenDoc.delete();
+				gone = true;
 			} catch (error) {
 				console.warn(`[${MODULE_ID}] Could not delete summoned token`, error);
 			}
@@ -4147,6 +4322,30 @@ async function dismissSummon(tokenDoc, { reason, summonerActor, template } = {})
 	} catch (error) {
 		console.warn(`[${MODULE_ID}] dismissSummon failed`, error);
 	}
+	return gone;
+}
+
+// Who creates and deletes a summon's token for this page: 'self' (a GM), 'gm' (a
+// player: the acting GM's page, asked through the relay). With no GM online: 'self'
+// for a player whom the GM gave both token permissions, else 'none'.
+function whoPlacesTokens() {
+	if (game.user?.isGM) return 'self';
+	if (game.users?.activeGM) return 'gm';
+	return game.user?.can?.('TOKEN_CREATE') && game.user.can('TOKEN_DELETE') ? 'self' : 'none';
+}
+
+registerGMRelayOp('dismissSummon', async ({ tokenUuid, reason }, { user } = {}) => {
+	const tokenDoc = tokenUuid ? fromUuidSync(tokenUuid) : null;
+	if (!tokenDoc) return true; // already gone
+	if (!getTokenSummonFlag(tokenDoc)) return relayDenied('dismissSummon', user, `${tokenDoc.name} (not a summon)`);
+	if (!userOwnsCaster(user, resolveSummonerFromToken(tokenDoc))) return relayDenied('dismissSummon', user, tokenDoc.name);
+	return dismissSummon(tokenDoc, { reason: reason || undefined });
+});
+
+function summonNeedsGM(item) {
+	if (whoPlacesTokens() !== 'none') return false;
+	ui.notifications?.warn(`${item.name} needs a GM online to place the summon. Nothing was spent.`);
+	return true;
 }
 
 // Pre-activate gate (A): returns true when the cast must be BLOCKED. Runs inside
@@ -4176,7 +4375,7 @@ async function summonActivationBlocked(item) {
 	// My Favored Pet lets tolerate you (see "Shadowmancer invocations").
 	if (summon.combatOnly && !game.combat?.started) {
 		const pet = favoredPetSummonCheck(actor, summon);
-		if (pet === 'allowed') return false;
+		if (pet === 'allowed') return summonNeedsGM(item);
 		ui.notifications?.warn(
 			pet === 'taken'
 				? `${actor.name} already has a favored pet Shadow — only one tolerates you outside combat.`
@@ -4209,12 +4408,15 @@ async function summonActivationBlocked(item) {
 		}
 	}
 
+	// 1c. With no GM online nobody can place or remove a player's summon.
+	if (summonNeedsGM(item)) return true;
+
 	// 3a. recast replaces (max 1, Codex Lifebinding Spirit): clear the live summon
 	// and let the cast proceed — it resolves (no mana: a cantrip) and spawns the new
 	// one next to the caster.
 	if (summon.recastReplaces) {
 		for (const token of findLiveSummons(actor, summon.template)) {
-			await dismissSummon(token, { summonerActor: actor, template: summon.template });
+			if (!(await dismissSummon(token, { summonerActor: actor, template: summon.template }))) return true;
 		}
 		return false;
 	}
@@ -4261,6 +4463,18 @@ async function summonActivationBlocked(item) {
 	return false;
 }
 
+// A summon a player asked for: their token, in the fight their page shows. The GM's
+// page that places it may look at another fight, or at none.
+function askedSummon(config, combatId) {
+	return { ...config, playerOwned: true, ...(combatId === undefined ? {} : { playerCombatId: combatId }) };
+}
+
+// The fight a summon belongs to (see askedSummon), else the one this page shows.
+function summonCombat(summon) {
+	if (summon?.playerCombatId === undefined) return game.combat ?? null;
+	return game.combats?.get?.(summon.playerCombatId) ?? null;
+}
+
 // Create one summoned companion token: stamps the shared provenance/expiration
 // flags every summon path relies on, then applies owned-feature reach/damage
 // boosts to the spawned token's synthetic (unlinked) actor. Shared by the
@@ -4269,6 +4483,8 @@ async function summonActivationBlocked(item) {
 // `extraFlag` merges into the token summon flag (e.g. { charges } for healers).
 // `tokenOverrides` merges into the token data (Engineer turrets: the actor
 // delta's ownership, so the Engineer's players own their turret).
+// `summon.playerOwned` (a summon a player asked for) does the same for the
+// summoner's players, and is kept on the token for the Shadows that come from it.
 async function spawnSummonedToken({ caster, summon, baseActor, scene, x, y, extraFlag, tokenOverrides } = {}) {
 	if (!(caster instanceof Actor) || !baseActor || !scene) return null;
 
@@ -4278,7 +4494,8 @@ async function spawnSummonedToken({ caster, summon, baseActor, scene, x, y, extr
 		summonerActorUuid: caster.uuid,
 		summonerTokenId: casterToken?.id ?? null,
 	};
-	if (summon.expireOnCombatEnd) tokenFlag.combatId = game.combat?.id ?? null;
+	if (summon.expireOnCombatEnd) tokenFlag.combatId = summonCombat(summon)?.id ?? null;
+	if (summon.playerOwned) tokenFlag.playerOwned = true;
 	if (extraFlag && typeof extraFlag === 'object') Object.assign(tokenFlag, extraFlag);
 
 	const tokenSrc = baseActor.prototypeToken.toObject();
@@ -4295,7 +4512,8 @@ async function spawnSummonedToken({ caster, summon, baseActor, scene, x, y, extr
 		},
 		{ inplace: false },
 	);
-	if (tokenOverrides && typeof tokenOverrides === 'object') foundry.utils.mergeObject(tokenData, tokenOverrides);
+	const overrides = tokenOverrides ?? (summon.playerOwned ? turretOwnershipOverrides(caster) : null);
+	if (overrides && typeof overrides === 'object') foundry.utils.mergeObject(tokenData, overrides);
 	delete tokenData._id;
 
 	const [created] = await scene.createEmbeddedDocuments('Token', [tokenData]);
@@ -4394,21 +4612,23 @@ async function patchSummonFeatureBoosts(tokenDoc, summon, caster) {
 	}
 }
 
-// Post-cast spawn (B): fires from `useItem` after the summon spell resolves.
-async function handleSummonSpawn(item, context) {
-	const summon = getItemSummonAutomation(item);
-	if (!summon) return;
+// Post-cast spawn (B): the summon spell resolved (see summonFromCast). `scene`,
+// `greater`, `playerOwned` and `combatId` come with a player's cast that the GM's page places.
+async function handleSummonSpawn(item, context, { scene: castScene = null, greater = false, playerOwned = false, combatId } = {}) {
+	const config = getItemSummonAutomation(item);
+	if (!config) return;
+	const summon = playerOwned ? askedSummon(config, combatId) : config;
 	const caster = item?.actor;
 	if (!(caster instanceof Actor)) return;
 
-	const scene = canvas?.scene;
+	const scene = castScene ?? canvas?.scene;
 	if (!scene) {
 		console.warn(`[${MODULE_ID}] No active scene to summon "${summon.template}" onto.`);
 		return;
 	}
 
 	// Eldritch Usurper: the cast's gate chose a Greater Shadow instead.
-	if (pendingGreaterShadows.has(item.uuid)) {
+	if (greater || pendingGreaterShadows.has(item.uuid)) {
 		pendingGreaterShadows.delete(item.uuid);
 		await spawnGreaterShadow(caster, summon, scene, { spendFrom: 'cast', flavor: item?.name });
 		return;
@@ -5281,15 +5501,15 @@ function isToolWrench(item) {
 // The recall refunds the scrap the wrench's own chargeConsumer took (net 0), so
 // it must know whether Nimble actually charged it: an unequipped object's rules
 // are off, and the system's resource-spending automation can be disabled. Nimble
-// emits `<sys>.chargePool.consumed` after persisting a consumption (async, from
-// its own useItem listener) — record when the wrench was charged.
-const toolWrenchChargedAt = new Map(); // item uuid → Date.now() of the last charge
+// emits `<sys>.chargePool.consumed` when it charges a use, which (0.12) is before
+// the card and the `useItem` hook, however long the card takes to post.
+const toolWrenchCharged = new Set(); // uuids of wrenches charged by the use in progress
 
 function onChargePoolConsumed(payload) {
 	const item = payload?.item;
 	if (!item?.uuid || !isToolWrench(item)) return;
 	const charged = (payload?.consumption ?? []).some((entry) => (Number(entry?.cost) || 0) > 0);
-	if (charged) toolWrenchChargedAt.set(item.uuid, Date.now());
+	if (charged) toolWrenchCharged.add(item.uuid);
 }
 Hooks.once('init', () => Hooks.on(`${game.system?.id ?? 'nimble'}.chargePool.consumed`, onChargePoolConsumed));
 
@@ -5302,22 +5522,11 @@ function isResourceSpendingAutomationOn() {
 	}
 }
 
-// Wait (briefly) for the wrench's consumption record from this use.
-async function toolWrenchWasCharged(item, since) {
-	if (!isResourceSpendingAutomationOn()) return false;
-	for (let waited = 0; waited <= 2000; waited += 100) {
-		if ((toolWrenchChargedAt.get(item.uuid) ?? 0) >= since) return true;
-		// eslint-disable-next-line no-await-in-loop
-		await new Promise((resolve) => setTimeout(resolve, 100));
-	}
-	return false;
-}
-
 async function handleToolWrenchRecall(item, context) {
 	if (!isToolWrench(item)) return;
 	const actor = item?.actor;
 	if (!(actor instanceof Actor)) return;
-	const usedAt = Date.now() - 1000;
+	let charged = toolWrenchCharged.delete(item.uuid);
 	for (const token of context?.targets ?? []) {
 		const tokenDoc = token?.document ?? token;
 		const flag = getTokenSummonFlag(tokenDoc);
@@ -5333,9 +5542,8 @@ async function handleToolWrenchRecall(item, context) {
 		// eslint-disable-next-line no-await-in-loop
 		await removeTurretToken(tokenDoc, actor, `<p><strong>${escapeHtml(tokenDoc.name)}</strong> is recalled.</p>`);
 		// Refund only what this use actually cost (and only once per use).
-		// eslint-disable-next-line no-await-in-loop
-		if (await toolWrenchWasCharged(item, usedAt)) {
-			toolWrenchChargedAt.delete(item.uuid);
+		if (charged) {
+			charged = false;
 			// eslint-disable-next-line no-await-in-loop
 			await grantPoolWithUndo(actor, TOOLBELT_POOL, 1, { label: 'Toolbelt scrap', reason: `recalled ${tokenDoc.name}` });
 		} else {
@@ -5496,9 +5704,11 @@ async function autoDeployForCombat(combat) {
 }
 
 // combatStart: the normal path — every Engineer already in the tracker deploys.
+// Foundry fires it only on the client that pressed Start, which with two GMs need
+// not be the active one.
 function onCombatStart(combat) {
 	try {
-		if (!isActingGM()) return;
+		if (!game.user?.isGM) return;
 		void autoDeployForCombat(combat).catch((error) =>
 			console.warn(`[${MODULE_ID}] Auto Deploy! on combat start failed`, error),
 		);
@@ -5578,9 +5788,10 @@ const NOT_NEGATIVE_CONDITIONS = new Set([
 	'wounded',
 ]);
 
-// An item's identifier as authored (`_source`) or as prepared — Nimble always
-// re-derives `system.identifier` from the name ("Electro Baton: Discharge" →
-// "electro-baton-discharge"), so callers list either spelling.
+// An item's identifier as authored (`_source`) or as prepared: a blank stored
+// identifier comes from the name ("Electro Baton: Discharge" →
+// "electro-baton-discharge"), and copies from before Nimble 0.12 may still store
+// the short one, so callers list either spelling.
 function engineerItemIs(item, ...ids) {
 	if (!item) return false;
 	const authored = item._source?.system?.identifier;
@@ -5901,6 +6112,78 @@ async function deployTurretToken(caster, template, summon, { extraFlag = {}, pos
 	await runAsGM('spawnTurret', { casterUuid: caster.uuid, template, summon, extraFlag: flag, position });
 	return ready;
 }
+
+// How many summons of this hero stand on `scene`: a spawn is done when it grew.
+function countSummonsOn(scene, caster) {
+	let count = 0;
+	for (const token of scene?.tokens ?? []) if (getTokenSummonFlag(token)?.summonerActorUuid === caster?.uuid) count += 1;
+	return count;
+}
+
+// A summon spell's companions. On a player's page the acting GM's page places
+// them; the Eldritch Usurper choice was made here, so it travels along.
+async function summonFromCast(item, context) {
+	if (!getItemSummonAutomation(item)) return;
+	const by = whoPlacesTokens();
+	if (by === 'self') {
+		await handleSummonSpawn(item, context, { playerOwned: !game.user?.isGM });
+		return;
+	}
+	const greater = pendingGreaterShadows.delete(item.uuid);
+	const { manaSpent, upcastSteps } = context?.upcast ?? {};
+	const done =
+		by === 'gm' &&
+		(await askGM('summonFromCast', {
+			itemUuid: item.uuid,
+			sceneId: canvas?.scene?.id ?? null,
+			combatId: game.combat?.id ?? null,
+			greater,
+			upcast: context?.upcast ? { manaSpent, upcastSteps } : null,
+		}));
+	if (!done) {
+		ui.notifications?.warn(`${item.name}: the summon was not placed. Ask the GM to place it by hand, or to give back what it cost.`);
+	}
+}
+registerGMRelayOp('summonFromCast', async ({ itemUuid, sceneId, combatId, greater, upcast }, { user } = {}) => {
+	const item = itemUuid ? fromUuidSync(itemUuid) : null;
+	const caster = item?.actor;
+	const summon = getItemSummonAutomation(item);
+	const scene = game.scenes?.get?.(sceneId) ?? null;
+	if (!userOwnsCaster(user, caster)) return relayDenied('summonFromCast', user, caster?.name ?? itemUuid);
+	if (!scene || !summon?.template || summon.turretDeploy || TURRET_TEMPLATE_SET.has(summon.template)) {
+		return relayDenied('summonFromCast', user, `${item.name} (no summon to place)`);
+	}
+	// The cast's gate has already cleared the old one of a "max 1" summon.
+	if ((summon.recastReplaces || summon.recastDismisses) && findLiveSummons(caster, summon.template).length) {
+		return relayDenied('summonFromCast', user, `a second ${item.name}`);
+	}
+	if (greater === true && !(summon.template === SHADOW_MINION_TEMPLATE && eldritchUsurperCharge(caster)?.entry.current >= 1)) {
+		return relayDenied('summonFromCast', user, `a Greater Shadow of ${caster.name} (no Eldritch Usurper use left)`);
+	}
+	const before = countSummonsOn(scene, caster);
+	await handleSummonSpawn(item, upcast ? { upcast } : {}, { scene, greater: greater === true, playerOwned: true, combatId: combatId ?? null });
+	return countSummonsOn(scene, caster) > before;
+});
+
+registerGMRelayOp('spawnSwarmingShadow', async ({ casterUuid, targetUuid, sceneId, combatId }, { user } = {}) => {
+	const caster = resolveActorByUuid(casterUuid);
+	if (!userOwnsCaster(user, caster)) return relayDenied('spawnSwarmingShadow', user, caster?.name ?? casterUuid);
+	const swarming = findOwnedFeature(caster, null, SWARMING_SHADOWS_FEATURE);
+	const summon = findSummonConfigForTemplate(caster, SHADOW_MINION_TEMPLATE);
+	const scene = game.scenes?.get?.(sceneId) ?? null;
+	if (!swarming || !summon || !scene) return relayDenied('spawnSwarmingShadow', user, `${caster.name} (no Swarming Shadows)`);
+	const target = targetUuid ? fromUuidSync(targetUuid) : null;
+	const created = await spawnSwarmingShadow(caster, askedSummon(summon, combatId ?? null), target, scene, {
+		ignoreCap: swarmIgnoresLimit(swarming),
+	});
+	return !!created;
+});
+
+registerGMRelayOp('greaterShadowFeature', async ({ itemUuid, sceneId, combatId, shadowId }, { user } = {}) => {
+	const item = itemUuid ? fromUuidSync(itemUuid) : null;
+	if (!userOwnsCaster(user, item?.actor)) return relayDenied('greaterShadowFeature', user, item?.actor?.name ?? itemUuid);
+	return !!(await runGreaterShadowFeature(item, { sceneId, shadowId, playerOwned: true, combatId: combatId ?? null }));
+});
 
 registerGMRelayOp('spawnTurret', async ({ casterUuid, template, summon, extraFlag, position }, { user } = {}) => {
 	const caster = resolveActorByUuid(casterUuid);
@@ -6893,11 +7176,13 @@ function onLeechingDarkPreUpdateActor(actor) {
 	}
 }
 
-function onLeechingDarkUpdateActor(actor) {
+function onLeechingDarkUpdateActor(actor, changes) {
 	try {
 		const before = leechingHpBefore.get(actor?.id);
 		if (!before) return;
 		leechingHpBefore.delete(actor.id);
+		// A hero dropping to 0 HP gets its Wound in a second update: that one is no HP loss of its own.
+		if (!foundry.utils.hasProperty(changes ?? {}, 'system.attributes.hp')) return;
 		const after = hpPair(actor);
 		leechingHpLoss.set(actor.id, Math.max(0, before.hp - after.hp) + Math.max(0, before.temp - after.temp));
 	} catch (error) {
@@ -7005,9 +7290,7 @@ const BLADE_DANCER_LABEL = 'Blade Dancer (WIL)';
 function ownsBladeDancer(actor) {
 	return listEmbeddedItems(actor).some((item) => {
 		if (item?.type !== 'feature' || item.system?.class !== 'songweaver') return false;
-		const name = String(item.name ?? '');
-		const slug = typeof name.slugify === 'function' ? name.slugify({ strict: true }) : name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-		return (item.system?.identifier || slug) === BLADE_DANCER;
+		return identifierOf(item) === BLADE_DANCER;
 	});
 }
 
@@ -7659,6 +7942,15 @@ async function spawnSwarmingShadow(caster, summon, targetToken, scene, { ignoreC
 		return null;
 	}
 
+	const by = whoPlacesTokens();
+	if (by !== 'self') {
+		const done =
+			by === 'gm' &&
+			(await askGM('spawnSwarmingShadow', { casterUuid: caster.uuid, targetUuid: targetToken?.uuid ?? null, sceneId: scene.id, combatId: game.combat?.id ?? null }));
+		if (!done) ui.notifications?.warn('Swarming Shadows: the new Shadow was not placed. Ask the GM to place it by hand.');
+		return null;
+	}
+
 	const baseActor = await resolveCompanionBaseActor(summon.template);
 	if (!baseActor) {
 		console.warn(`[${MODULE_ID}] Swarming Shadows could not resolve template "${summon.template}".`);
@@ -7676,6 +7968,12 @@ async function spawnSwarmingShadow(caster, summon, targetToken, scene, { ignoreC
 		SWARMING_SHADOWS_FEATURE,
 	);
 	return created;
+}
+
+// The Nimble 0.2 wording (Nim+ playtest copy) adds "ignoring your Shadow Limit";
+// the Heroes 2.0 invocation respects the cap.
+function swarmIgnoresLimit(swarming) {
+	return isNimPlusPlaytestDoc(itemSourceUuid(swarming), swarming?.flags);
 }
 
 // Given a shadow-minion token and its damage rolls, spawn a swarm minion iff any
@@ -7707,10 +8005,9 @@ async function maybeSwarmFromMinionAttack(minionTokenDoc, rollLikes, targetToken
 
 	const spawnScene = scene ?? minionTokenDoc?.parent ?? canvas?.scene;
 	if (!spawnScene) return;
-	// The Nimble 0.2 wording (Nim+ playtest copy) adds "ignoring your Shadow Limit";
-	// the Heroes 2.0 invocation respects the cap.
-	const ignoreCap = isNimPlusPlaytestDoc(itemSourceUuid(swarming), swarming.flags);
-	await spawnSwarmingShadow(caster, summon, targetToken, spawnScene, { ignoreCap });
+	await spawnSwarmingShadow(caster, flag.playerOwned ? askedSummon(summon, flag.combatId ?? undefined) : summon, targetToken, spawnScene, {
+		ignoreCap: swarmIgnoresLimit(swarming),
+	});
 }
 
 // Path 1: single-item minion attack (nimble.useItem). Fires on the acting client
@@ -7965,6 +8262,12 @@ async function commandShadowsActivationBlocked(item) {
 		}
 	}
 
+	// Divine Bestowal: the Spirits move (by hand) but never attack, so there is nothing to ask.
+	if (ownsFeature(caster, DIVINE_BESTOWAL)) {
+		pendingCommandShadows.set(item.uuid, { inCombat, noAttack: true });
+		return false;
+	}
+
 	const answer = await promptCommandShadows(caster, shadows, targets, { rush: ownsFeature(caster, SHADOW_RUSH) });
 	if (!answer) return true;
 
@@ -8003,6 +8306,14 @@ async function handleCommandShadowsUsed(item, _context) {
 			reason: 'Shadows commanded',
 			flavor: item.name,
 		});
+	}
+	if (plan.noAttack) {
+		await postSummonChat(
+			caster,
+			`<p>${escapeHtml(caster.name)}'s radiant Spirits move up to ${cfg.move} (move them by hand). <em>Divine Bestowal: they cannot attack, but can move into an ally's space to bless them.</em></p>`,
+			item.name,
+		);
+		return undefined;
 	}
 	return runAsGM('commandShadows', plan);
 }
@@ -8325,31 +8636,23 @@ function onDeleteCombat(combat) {
 	}
 }
 
-// Safe Rest (E): dismiss every lifebinding-spirit summon (all casters). Fires on
-// the resting client; no active-GM guard (that client owns/deletes the tokens).
-// Both the tier-1 spirit and the Codex 0.2 cantrip's ("until you cast this again
-// or take a Safe Rest" — free to re-summon).
+// Safe Rest (E): the resting caster's own lifebinding spirits leave — both the
+// tier-1 spirit and the Codex 0.2 cantrip's ("until you cast this again or take a
+// Safe Rest" — free to re-summon). Fires on the page that rested; on a player's
+// page dismissSummon has the acting GM's page delete the token, or says it stays.
 const LIFEBINDING_TEMPLATES = new Set(['lifebinding-spirit', 'lifebinding-spirit-02']);
-async function dismissAllLifebindingSpirits() {
-	const tokens = [];
-	for (const scene of game.scenes ?? []) {
-		for (const token of scene.tokens ?? []) {
-			if (LIFEBINDING_TEMPLATES.has(getTokenSummonFlag(token)?.template)) tokens.push(token);
-		}
-	}
-	if (!tokens.length) return;
+async function dismissRestedSpirits(actor) {
+	const tokens = [...LIFEBINDING_TEMPLATES].flatMap((template) => findLiveSummons(actor, template));
+	let gone = 0;
 	for (const token of tokens) {
-		await dismissSummon(token, {
-			summonerActor: resolveSummonerFromToken(token),
-			template: getTokenSummonFlag(token)?.template,
-		});
+		if (await dismissSummon(token, { summonerActor: actor, template: getTokenSummonFlag(token)?.template })) gone += 1;
 	}
-	postSummonChat(null, '<p><em>The Lifebinding Spirits fade as the party takes a Safe Rest.</em></p>');
+	if (gone) postSummonChat(actor, `<p><em>${escapeHtml(actor.name)}'s Lifebinding Spirit fades with the Safe Rest.</em></p>`);
 }
 
 function onSummonRest(payload) {
-	if (payload?.restType !== 'safe') return;
-	dismissAllLifebindingSpirits().catch((error) =>
+	if (payload?.restType !== 'safe' || !payload.actor) return;
+	dismissRestedSpirits(payload.actor).catch((error) =>
 		console.warn(`[${MODULE_ID}] Safe Rest summon dismiss failed`, error),
 	);
 }
@@ -8450,7 +8753,7 @@ async function removeFallenSummons({ summoner, tokens }) {
 	for (const token of fallen) {
 		const flag = getTokenSummonFlag(token);
 		restore.push({ sceneId: token.parent?.id ?? null, tokenData: token.toObject() });
-		if (flag?.template === GREATER_SHADOW_TEMPLATE) bursts.push({ scene: token.parent, x: token.x, y: token.y });
+		if (flag?.template === GREATER_SHADOW_TEMPLATE) bursts.push({ scene: token.parent, x: token.x, y: token.y, playerOwned: flag.playerOwned === true, combatId: flag.combatId ?? undefined });
 		// eslint-disable-next-line no-await-in-loop
 		await dismissSummon(token, { summonerActor: summoner ?? undefined, template: flag?.template });
 	}
@@ -8575,6 +8878,7 @@ registerUndoHandler('dismissSummonTokens', async ({ tokenUuids }) => {
 const DEADEYE_RICOCHET = 'ricochet-shot';
 const DEADEYE_INTERCEPT = 'interceptive-shot';
 const DEADEYE_ANGLE = 'impossible-angle';
+const NIM_PLUS_TRICKSHOT_GROUP = 'tools-of-the-trickshot';
 const DEADEYE_MASTER_THROWER = 'master-thrower';
 const DEADEYE_PRESS = 'press-the-advantage';
 const DEADEYE_HAMSTRINGER = 'hamstringer';
@@ -8841,7 +9145,8 @@ async function prepareDeadeyeActivation(item, options = {}) {
 		ui.notifications?.warn(`Target the attacker, then use ${item.name} again (nothing was spent).`);
 		return { blocked: true };
 	}
-	if (identifier === DEADEYE_ANGLE) return prepareImpossibleAngle(item, actor);
+	// Nim+'s Tools of the Trickshot has a passive of the same name: that one stays a plain card.
+	if (identifier === DEADEYE_ANGLE && item.system?.group !== NIM_PLUS_TRICKSHOT_GROUP) return prepareImpossibleAngle(item, actor);
 	return null;
 }
 
@@ -9785,23 +10090,45 @@ async function handleRiteResolved(item, context) {
 	}
 }
 
-// Lingering: "Reapply Soul Touched (1 mana)" on the removal card.
+// Lingering: "Reapply Soul Touched (1 mana)" on the removal card. Only a GM or the
+// card's author may mark it used, so on anybody else's card the acting GM's page
+// does the whole step ('soulLingering'). Resolves false when it could not be done.
+const lingeringInFlight = new Set();
 async function onLingeringClick(message) {
 	const data = message?.getFlag?.(MODULE_ID, SOUL_LINGERING_FLAG);
-	if (!data || data.used) return;
+	if (!data || data.used || lingeringInFlight.has(message.id)) return true;
 	const specter = resolveActorByUuid(data.specterUuid);
-	if (!specter || !(specter.isOwner || game.user?.isGM)) return;
+	if (!specter || !(specter.isOwner || game.user?.isGM)) return true;
+	const entries = (data.entries ?? []).filter((entry) => resolveActorByUuid(entry.actorUuid));
+	if (!entries.length) {
+		ui.notifications?.warn('Lingering: the creature that was Soul Touched is gone. No mana was spent.');
+		return true;
+	}
 	const mana = Number(specter.system?.resources?.mana?.current) || 0;
 	if (mana < 1) {
 		ui.notifications?.warn(
 			`${specter.name} has no mana left to reapply Soul Touched. If that is wrong, fix mana on the sheet.`,
 		);
-		return;
+		return false;
 	}
-	await message.setFlag(MODULE_ID, `${SOUL_LINGERING_FLAG}.used`, true);
+	if (!game.user?.isGM && !message.isAuthor) {
+		if (!game.users?.activeGM) {
+			ui.notifications?.warn('Lingering needs a GM online for this card. No mana was spent.');
+			return false;
+		}
+		const done = await askGM('soulLingering', { messageId: message.id });
+		if (!done) ui.notifications?.warn(`Lingering did not go through on the GM's page. Look at ${specter.name}'s mana and marks before you try again.`);
+		return done;
+	}
+	lingeringInFlight.add(message.id);
+	try {
+		await message.setFlag(MODULE_ID, `${SOUL_LINGERING_FLAG}.used`, true);
+	} finally {
+		lingeringInFlight.delete(message.id);
+	}
 	await specter.update({ 'system.resources.mana.current': mana - 1 });
-	await addSoulTouchedMarks(specter, data.entries ?? []);
-	const names = (data.entries ?? []).map((e) => `<strong>${escapeHtml(e.name || '?')}</strong>`).join(', ');
+	await addSoulTouchedMarks(specter, entries);
+	const names = entries.map((e) => `<strong>${escapeHtml(e.name || '?')}</strong>`).join(', ');
 	await postUndoCard({
 		actor: specter,
 		flavor: 'Lingering',
@@ -9810,13 +10137,23 @@ async function onLingeringClick(message) {
 			type: 'soulLingeringUndo',
 			data: {
 				specterUuid: specter.uuid,
-				actorUuids: (data.entries ?? []).map((e) => e.actorUuid),
+				actorUuids: entries.map((e) => e.actorUuid),
 				mana: 1,
 				messageId: message.id,
 			},
 		},
 	});
+	return true;
 }
+
+registerGMRelayOp('soulLingering', async ({ messageId }, { user } = {}) => {
+	const message = game.messages?.get(messageId);
+	const specter = resolveActorByUuid(message?.getFlag?.(MODULE_ID, SOUL_LINGERING_FLAG)?.specterUuid);
+	if (!userOwnsCaster(user, specter) || !actorOwnsFeature(specter, 'lingering', 'Lingering')) {
+		return relayDenied('soulLingering', user, specter?.name ?? messageId);
+	}
+	return onLingeringClick(message);
+});
 
 // Soul of Suffering: the Specter picks the stat unwilling targets save with.
 async function promptSufferingStat(specter) {
@@ -9880,7 +10217,7 @@ function levelScaledSummonCount(caster) {
 // Reanimated Soul spawn; each token gets the usual provenance and feature boosts.
 async function spawnLevelScaledSummons(item, caster, summon, baseActor, scene) {
 	// Outside combat only My Favored Pet's single Shadow may be summoned.
-	if (summon.combatOnly && !game.combat?.started) {
+	if (summon.combatOnly && !summonCombat(summon)?.started) {
 		await spawnFavoredPet(item, caster, summon, baseActor, scene);
 		return;
 	}
@@ -10396,7 +10733,11 @@ Hooks.on('renderChatMessageHTML', (message, html) => {
 				lingerButton.addEventListener('click', (event) => {
 					event.preventDefault();
 					lingerButton.disabled = true;
-					onLingeringClick(message).catch((error) => console.error(`[${MODULE_ID}] Lingering failed`, error));
+					onLingeringClick(message)
+						.then((done) => {
+							if (!done) lingerButton.disabled = false; // let them try again
+						})
+						.catch((error) => console.error(`[${MODULE_ID}] Lingering failed`, error));
 				});
 			}
 		}
@@ -10505,7 +10846,7 @@ function isShadowmancerActor(actor) {
 	if (!(actor instanceof Actor)) return false;
 	for (const item of actor.items ?? []) {
 		if (item.type !== 'class') continue;
-		const id = item.system?.identifier || item.name?.slugify?.({ strict: true }) || '';
+		const id = identifierOf(item);
 		if (id === 'shadowmancer') return true;
 	}
 	return false;
@@ -10525,7 +10866,7 @@ function nativePilferedPower(actor) {
 	if (!actor) return null;
 	for (const item of actor.items ?? []) {
 		if (item.type !== 'class') continue;
-		const id = item.system?.identifier || item.name?.slugify?.({ strict: true }) || '';
+		const id = identifierOf(item);
 		if (id !== 'shadowmancer') continue;
 		const cost = item.system?.spellcasting?.cost;
 		const poolIdentifier = String(cost?.poolIdentifier ?? '').trim();
@@ -10906,7 +11247,7 @@ const SHADOWRIME_TEMP_HP = 10;
 const SHADOWRIME_SPELLS = ['omenrime', 'rimeblades'];
 function isShadowrimeSpell(item) {
 	if (item?.type !== 'spell') return false;
-	const slug = String(item.system?.identifier || item.name?.slugify?.({ strict: true }) || '').toLowerCase();
+	const slug = String(identifierOf(item)).toLowerCase();
 	return SHADOWRIME_SPELLS.includes(slug);
 }
 function ownsShadowrime(actor) {
@@ -10992,6 +11333,20 @@ async function settleNativePilferedPower(item, actor, native) {
 	);
 }
 
+// Nimble derives a hero's highest unlocked spell tier from the `grantSpells` rules
+// of its class content, and refuses casts above it. The Specter's spells are granted
+// by this module (CLASS_SPELL_CHOICE), so it has no such rule and stays at tier 0:
+// give it the tier the module grants. A tier set by hand on the sheet wins.
+function unlockModuleGrantedTiers(actor) {
+	const resources = actor?.system?.resources;
+	if (!resources || typeof actor._source?.system?.resources?.highestUnlockedSpellTier === 'number') return;
+	const levels = Array.isArray(actor.system.classData?.levels) ? actor.system.classData.levels : [];
+	for (const classId of Object.keys(CLASS_SPELL_CHOICE)) {
+		const tier = maxSpellTierForLevel(levels.filter((id) => id === classId).length, classId);
+		if (tier > (Number(resources.highestUnlockedSpellTier) || 0)) resources.highestUnlockedSpellTier = tier;
+	}
+}
+
 // Install: (1) custom cap table via a prepareDerivedData wrap on the character
 // document class, and (2) the flat-cost hooks. Idempotent.
 let shadowmancerCastingInstalled = false;
@@ -11019,6 +11374,7 @@ function installShadowmancerCasting() {
 							resources.highestUnlockedSpellTier = shadowmancerHighestTier(getCharacterLevel(this));
 						}
 					}
+					unlockModuleGrantedTiers(this);
 				} catch (error) {
 					console.warn(`[${MODULE_ID}] shadowmancer cap override failed`, error);
 				}
@@ -11103,6 +11459,9 @@ const HUNGERING_SHADOWS_POOL = 'hungering-shadows';
 const GREEDY_PACT = ['greedy-pact', 'Greedy Pact'];
 const MY_FAVORED_PET = ['my-favored-pet', 'My Favored Pet'];
 const ELDRITCH_USURPER = ['eldritch-usurper', 'Eldritch Usurper'];
+const CONSUMING_DARK = ['the-consuming-dark', 'The Consuming Dark']; // Nim+'s Pact of the Void
+// Nim+ Pact of the High Celestial: "Your Shadows … lose their ability to attack directly".
+const DIVINE_BESTOWAL = ['divine-bestowal', 'Divine Bestowal'];
 const ELDRITCH_USURPER_POOL = 'eldritch-usurper';
 const DIRE_SHADOWS = ['dire-shadows', 'Dire Shadows'];
 const UNIFIED_PSYCHE = ['unified-psyche', 'Unified Psyche'];
@@ -11174,7 +11533,10 @@ function shadowmancerAttackAdvantage(item, targetDoc) {
 		}
 	}
 	if (isShadowBlastItem(item) && ownsFeature(actor, SHADOW_SPEAR) && tokenIsProne(targetDoc)) {
-		out.stacks += 1;
+		// "Advantage vs Prone targets (instead of disadvantage)": against a sole target Nimble
+		// adds "Prone, ranged attack: Disadvantage" itself, so one step cancels that line.
+		const sole = (game.user?.targets?.size ?? 0) <= 1 || item.system?.activation?.targets?.singleTargetAttack === true;
+		out.stacks += sole ? 2 : 1;
 		out.notes.push(`Shadow Spear: advantage vs Prone ${targetName}`);
 	}
 	return out;
@@ -11215,9 +11577,22 @@ function ownsShadowfrost(actor) {
 	});
 }
 
+// Nimble 0.12: the system's own Shadowfrost Slows by itself (applyCondition rules), unless Feature Effects is off.
+function systemShadowfrostSlows(actor) {
+	const carriesRule = listEmbeddedItems(actor).some(
+		(item) => item?.type === 'feature' && [...(item.system?.rules ?? [])].some((rule) => rule?.type === 'applyCondition' && rule.condition === 'slowed' && rule.attackOrigin === 'shadow-blast' && !rule.disabled),
+	);
+	if (!carriesRule) return false;
+	try {
+		return game.settings.get(chargePoolScope(), 'automation.applyRuleEffects') !== false;
+	} catch {
+		return true;
+	}
+}
+
 // Returns the restore callback, or null when nothing was added.
 function applyShadowfrost(item) {
-	if (!isShadowBlastItem(item) || !ownsShadowfrost(item.actor)) return null;
+	if (!isShadowBlastItem(item) || !ownsShadowfrost(item.actor) || systemShadowfrostSlows(item.actor)) return null;
 	const node = (item.system?.activation?.effects ?? []).find((n) => n?.type === 'damage');
 	if (!node) return null;
 	node.on ??= {};
@@ -11701,9 +12076,10 @@ async function spawnGreaterShadow(caster, summon, scene, { spendFrom = null, fla
 
 // A fallen Greater Shadow's 5 Shadows, around the spot where it fell (the player
 // moves them anywhere within Reach 6). Ignores the Shadow Limit.
-async function greaterShadowBurst(summoner, { scene, x, y }) {
+async function greaterShadowBurst(summoner, { scene, x, y, playerOwned = false, combatId }) {
 	if (!(summoner instanceof Actor) || !scene) return [];
-	const summon = findSummonConfigForTemplate(summoner, SHADOW_MINION_TEMPLATE) ?? DEFAULT_SHADOW_SUMMON;
+	const config = findSummonConfigForTemplate(summoner, SHADOW_MINION_TEMPLATE) ?? DEFAULT_SHADOW_SUMMON;
+	const summon = playerOwned ? askedSummon(config, combatId) : config;
 	const baseActor = await resolveCompanionBaseActor(SHADOW_MINION_TEMPLATE);
 	if (!baseActor) return [];
 	const created = [];
@@ -11784,7 +12160,16 @@ function shadowmancerFeatureKind(item) {
 	if (is(UNIFIED_PSYCHE)) return 'unifiedPsyche';
 	if (is(DEFENSE_MECHANISM)) return 'defenseMechanism';
 	if (is(ELDRITCH_USURPER) && getChargePoolEntry(item.actor, ELDRITCH_USURPER_POOL, { item })) return 'eldritchUsurper';
+	// Nim+ runs it for the Shadows of its own Summon Shadow; this covers the Shadows summoned here.
+	if (is(CONSUMING_DARK) && chosenShadowMinion(item.actor)) return 'consumingDark';
 	return null;
+}
+
+// The hero's live Shadow among the user's selected tokens, else among their targets.
+function chosenShadowMinion(actor) {
+	const live = new Map(findActiveSummons(actor, SHADOW_MINION_TEMPLATE).map((token) => [token.id, token]));
+	const chosen = [...(canvas?.tokens?.controlled ?? []), ...(game.user?.targets ?? [])];
+	return chosen.map((token) => live.get((token?.document ?? token)?.id)).find(Boolean) ?? null;
 }
 
 // The feature's own pool is empty: let the system's charge check refuse the use
@@ -11904,6 +12289,13 @@ async function promptShadowPick(actor, item, shadows, ownToken) {
 	return typeof picked === 'string' ? (sorted.find((shadow) => shadow.id === picked) ?? null) : null;
 }
 
+// With no GM online nobody can place a player's Greater Shadow (warned; nothing spent).
+function greaterShadowNeedsGM(item) {
+	if (whoPlacesTokens() !== 'none') return false;
+	ui.notifications?.warn(`${item.name} needs a GM online to place the Greater Shadow. Nothing was spent.`);
+	return true;
+}
+
 // Pre-activate gate (activate wrap): true = blocked (warned; nothing spent).
 async function shadowmancerFeatureActivationBlocked(item) {
 	const kind = shadowmancerFeatureKind(item);
@@ -11916,7 +12308,14 @@ async function shadowmancerFeatureActivationBlocked(item) {
 			ui.notifications?.warn(`${item.name}: a Greater Shadow can only be summoned during combat.`);
 			return true;
 		}
+		if (greaterShadowNeedsGM(item)) return true;
 		pendingShadowmancerFeatures.set(item.uuid, { kind });
+		return false;
+	}
+	if (kind === 'consumingDark') {
+		if (greaterShadowNeedsGM(item)) return true;
+		const shadow = chosenShadowMinion(actor);
+		pendingShadowmancerFeatures.set(item.uuid, { kind, sceneId: shadow.parent?.id ?? null, shadowId: shadow.id });
 		return false;
 	}
 	const poolId = kind === 'unifiedPsyche' ? UNIFIED_PSYCHE_POOL : DEFENSE_MECHANISM_POOL;
@@ -12046,6 +12445,36 @@ async function runUnifiedPsyche(actor, item, plan) {
 	);
 }
 
+// The Consuming Dark: "you may have it transform into a Greater Shadow" — the chosen Shadow's token makes way for one.
+// The Greater Shadow comes first: when it cannot, the Shadow stays.
+async function transformIntoGreaterShadow(actor, item, plan, summon) {
+	const scene = game.scenes?.get?.(plan.sceneId);
+	const shadow = findActiveSummons(actor, SHADOW_MINION_TEMPLATE).find((token) => token.id === plan.shadowId && token.parent?.id === scene?.id);
+	const baseActor = shadow ? await resolveCompanionBaseActor(GREATER_SHADOW_TEMPLATE) : null;
+	if (!baseActor) return null;
+	const { x, y } = shadow;
+	const created = await spawnSummonedToken({ caster: actor, summon: greaterShadowSummonConfig(summon), baseActor, scene, x, y });
+	if (!created) return null;
+	await dismissSummon(shadow, { summonerActor: actor, template: SHADOW_MINION_TEMPLATE });
+	postSummonChat(
+		actor,
+		`<p>The Shadow transforms into a <strong>${escapeHtml(created.name ?? 'Greater Shadow')}</strong> (5d12 minion). When it dies it explodes into 5 Shadows, ignoring the Shadow Limit.</p>`,
+		item.name,
+	);
+	return created;
+}
+
+// Eldritch Usurper's own use, or The Consuming Dark: the Greater Shadow's token, or null.
+async function runGreaterShadowFeature(item, plan) {
+	const actor = item.actor;
+	const is = ([identifier, name]) => item.type === 'feature' && (item.system?.identifier === identifier || item.name === name);
+	const config = findSummonConfigForTemplate(actor, SHADOW_MINION_TEMPLATE);
+	const summon = plan.playerOwned ? askedSummon(config ?? DEFAULT_SHADOW_SUMMON, plan.combatId) : config;
+	if (is(CONSUMING_DARK)) return transformIntoGreaterShadow(actor, item, plan, summon);
+	if (!is(ELDRITCH_USURPER)) return null;
+	return spawnGreaterShadow(actor, summon, game.scenes?.get?.(plan.sceneId) ?? null, { flavor: item.name });
+}
+
 // useItem half: run the plan the gate prepared (the chargeConsumer has spent the
 // feature's charge by now).
 async function handleShadowmancerFeatureUsed(item) {
@@ -12053,10 +12482,19 @@ async function handleShadowmancerFeatureUsed(item) {
 	if (!plan) return;
 	pendingShadowmancerFeatures.delete(item.uuid);
 	const actor = item.actor;
-	if (plan.kind === 'eldritchUsurper') {
-		const scene = findActorTokenDoc(actor)?.parent ?? canvas?.scene ?? null;
-		const summon = findSummonConfigForTemplate(actor, SHADOW_MINION_TEMPLATE);
-		await spawnGreaterShadow(actor, summon, scene, { flavor: item.name });
+	if (plan.kind === 'eldritchUsurper' || plan.kind === 'consumingDark') {
+		const sceneId = plan.sceneId ?? (findActorTokenDoc(actor)?.parent ?? canvas?.scene)?.id ?? null;
+		const by = whoPlacesTokens();
+		if (by === 'self') {
+			await runGreaterShadowFeature(item, { ...plan, sceneId, playerOwned: !game.user?.isGM });
+			return;
+		}
+		const done = by === 'gm' && (await askGM('greaterShadowFeature', { itemUuid: item.uuid, sceneId, combatId: game.combat?.id ?? null, shadowId: plan.shadowId ?? null }));
+		if (!done) {
+			ui.notifications?.warn(
+				`${item.name}: the Greater Shadow was not placed${plan.kind === 'consumingDark' ? ' and your Shadow stays' : ''}. Ask the GM to place it by hand, or to give the use back.`,
+			);
+		}
 		return;
 	}
 	if (plan.kind === 'defenseMechanism') await runDefenseMechanism(actor, item, plan);
@@ -12105,8 +12543,14 @@ function installShadowmancerInvocations() {
 // each prepare cycle via HitDiceManager) and `abilityBonus +1` on the chosen
 // ability (added to `abilities.<ability>.bonus`). Both are permanent and derived,
 // so nothing is mutated directly on the actor.
+// Nimble 0.12 ships the invocation with the same two rules (+1 INT, "or edit this
+// rule for DEX") and its world migration adds them to every owned copy, next to the
+// two written here on 0.11: +1 to two abilities and 2 Hit Dice less. The system's
+// pair stays and takes the ability the player chose; ours goes.
 const FIENDISH_BOON_SOURCE_ID = 'YkmdeKqEaGwhcKz1';
 const FIENDISH_BOON_FLAG = 'fiendishBoon';
+const SYSTEM_BOON_STAT_RULE = 'fiendishBoonStat';
+const SYSTEM_BOON_HIT_DICE_RULE = 'fiendishBoonHitDice';
 
 /** True for an embedded Fiendish Boon feature (by name or compendium source). */
 function isFiendishBoonItem(item) {
@@ -12121,6 +12565,30 @@ function isFiendishBoonAutomated(item) {
 	if (foundry.utils.getProperty(item, `flags.${MODULE_ID}.${FIENDISH_BOON_FLAG}`)) return true;
 	const rules = item.system?.rules;
 	return Array.isArray(rules) && rules.some((rule) => rule?.type === 'abilityBonus');
+}
+
+/** Rules of a copy the system automates (0.12), for this ability and without our own pair; null when it has no such rule. */
+function systemFiendishBoonRules(item, ability) {
+	const rules = Array.isArray(item.system?.rules) ? item.system.rules : [];
+	if (!rules.some((rule) => rule?.id === SYSTEM_BOON_STAT_RULE)) return null;
+	const isOurs = (rule) =>
+		rule?.label === 'Fiendish Boon' && rule.id !== SYSTEM_BOON_HIT_DICE_RULE && ['abilityBonus', 'maxHitDice'].includes(rule.type);
+	return rules
+		.filter((rule) => !isOurs(rule))
+		.map((rule) => (rule?.id === SYSTEM_BOON_STAT_RULE ? { ...rule, abilities: [ability] } : rule));
+}
+
+/** A copy automated here on 0.11 that the system's migration automated again: one pair, with the chosen ability. */
+async function settleMigratedFiendishBoons(actor) {
+	for (const item of [...(actor.items ?? [])]) {
+		if (!isFiendishBoonItem(item)) continue;
+		const ability = foundry.utils.getProperty(item, `flags.${MODULE_ID}.${FIENDISH_BOON_FLAG}`)?.ability;
+		const rules = ability ? systemFiendishBoonRules(item, ability) : null;
+		// Only while our pair is still there: a rule the GM edits later is theirs.
+		if (!rules || rules.length === item.system.rules.length) continue;
+		// eslint-disable-next-line no-await-in-loop
+		await item.update({ 'system.rules': rules });
+	}
 }
 
 /** Small DEX-vs-INT chooser; returns 'dexterity' / 'intelligence', or null if dismissed. */
@@ -12159,7 +12627,7 @@ async function promptFiendishBoonAbility(actor) {
 async function applyFiendishBoon(item, ability) {
 	const existingRules = Array.isArray(item.system?.rules) ? item.system.rules : [];
 	await item.update({
-		'system.rules': [
+		'system.rules': systemFiendishBoonRules(item, ability) ?? [
 			...existingRules,
 			{ id: foundry.utils.randomID(), type: 'maxHitDice', value: '-1', dieSize: 0, label: 'Fiendish Boon' },
 			{ id: foundry.utils.randomID(), type: 'abilityBonus', value: '1', abilities: [ability], label: 'Fiendish Boon' },
@@ -12173,11 +12641,16 @@ async function applyFiendishBoon(item, ability) {
 const fiendishBoonActive = new Set();
 const fiendishBoonDeclined = new Set();
 
-/** Prompt for + apply one Fiendish Boon instance (owner-only, idempotent). */
-async function automateFiendishBoon(item) {
+/**
+ * Prompt for + apply one Fiendish Boon instance (owner-only, idempotent). `picked` = this client
+ * just added it: the player still chooses the ability when the system's rule (0.12) covers it.
+ */
+async function automateFiendishBoon(item, { picked = false } = {}) {
 	const actor = item?.parent;
 	if (!(actor instanceof Actor) || actor.type !== 'character' || !actor.isOwner) return;
-	if (!isFiendishBoonItem(item) || isFiendishBoonAutomated(item)) return;
+	const chosen = !!foundry.utils.getProperty(item ?? {}, `flags.${MODULE_ID}.${FIENDISH_BOON_FLAG}`);
+	const choosesAbility = picked && !chosen && !!systemFiendishBoonRules(item, 'intelligence');
+	if (!isFiendishBoonItem(item) || (isFiendishBoonAutomated(item) && !choosesAbility)) return;
 	if (fiendishBoonActive.has(item.uuid) || fiendishBoonDeclined.has(item.uuid)) return;
 
 	fiendishBoonActive.add(item.uuid);
@@ -12200,6 +12673,7 @@ async function automateFiendishBoon(item) {
 /** Back-fill: automate any owned Fiendish Boon instances missing our rules (one at a time). */
 async function backfillFiendishBoons(actor) {
 	if (!(actor instanceof Actor) || actor.type !== 'character' || !actor.isOwner) return;
+	await settleMigratedFiendishBoons(actor);
 	const pending = (actor.items ?? []).filter(
 		(item) => isFiendishBoonItem(item) && !isFiendishBoonAutomated(item),
 	);
@@ -12377,7 +12851,7 @@ Hooks.on('createItem', (item, _options, userId) => {
 	// A freshly-picked Fiendish Boon invocation → prompt the owner for the ability
 	// it raises and write its derived rules (owner-only guard lives in automateFiendishBoon).
 	if (item?.type === 'feature' && item.parent?.type === 'character' && isFiendishBoonItem(item)) {
-		automateFiendishBoon(item);
+		automateFiendishBoon(item, { picked: !userId || userId === game.user?.id });
 	}
 });
 
@@ -12786,7 +13260,7 @@ function actorHasRefreshClass(actor) {
 	return (actor?.items ?? []).some(
 		(item) =>
 			item.type === 'class' &&
-			CLASS_REFRESH_CLASSES.has(item.system?.identifier || item.name?.slugify?.({ strict: true })),
+			CLASS_REFRESH_CLASSES.has(identifierOf(item)),
 	);
 }
 
@@ -12838,6 +13312,10 @@ function buildRefreshUpdate(item, doc) {
 			}
 			const isGadget = doc.pack === CODEX_ITEMS_PACK && packSource.system?.objectType === 'misc';
 			if (isGadget && 'equipped' in (packSource.system ?? {})) system.equipped = true;
+			// Nimble turns an object's rules on and off with its equipped state when it is created,
+			// not when it is updated: a stowed gun must not come back with its rules on.
+			const rules = doc.rules?.withEquipState?.(system.equipped === true);
+			if (rules?.length) system.rules = rules;
 		}
 		keys = Object.keys(system);
 	}
@@ -13570,8 +14048,10 @@ Hooks.on('renderChatMessageHTML', (message, html) => {
 
 // Character sheet header menu entry (owners only): Engineer/Specter characters,
 // Shepherds under Codex magic, and anyone owning Codex spells (content sync).
-Hooks.on('getHeaderControlsPlayerCharacterSheet', (app, controls) => {
-	const actor = app?.actor ?? app?.document;
+// On the shared sheet class: the HeroSheet and the old character sheet both fire it.
+Hooks.on('getHeaderControlsActorSheetV2', (app, controls) => {
+	const actor = app?.document ?? app?.actor;
+	if (actor?.type !== 'character') return;
 	const spiritRelevant = isReplaceSpellsEnabled() && isShepherdActor(actor);
 	const relevant = actorHasRefreshClass(actor) || spiritRelevant || actorOwnsCodexSyncedItem(actor);
 	if (!actor?.isOwner || !relevant || !Array.isArray(controls)) return;
@@ -14452,7 +14932,7 @@ function cbzIsRageEffect(effect) {
 // Rage: the system's (identifier `rage`), or a feature whose effect makes you Raging.
 function cbzIsRageItem(item) {
 	if (item?.type !== 'feature' || item.actor?.type !== 'character') return false;
-	const identifier = item.system?.identifier || String(item.name ?? '').slugify?.({ strict: true });
+	const identifier = identifierOf(item);
 	if (identifier === CBZ_RAGE) return true;
 	return cbzEffects(item).some((effect) => effect?.transfer !== true && cbzEffectTags(effect).has(CBZ_STATE_TAGS[CBZ_RAGE]));
 }
@@ -15261,7 +15741,7 @@ function cbzApplyApexLycan(item) {
 }
 
 // Feral Pounce: moving 3+ spaces in your turn while Raging readies the pounce.
-async function cbzTrackPounce(tokenDoc, from) {
+async function cbzTrackPounce(tokenDoc, from, to = tokenDoc) {
 	const actor = tokenDoc?.actor;
 	const combat = game.combat;
 	if (!actor || actor.type !== 'character' || !combat?.started || !from) return null;
@@ -15269,7 +15749,7 @@ async function cbzTrackPounce(tokenDoc, from) {
 	const current = combat.combatant;
 	if (current && current.actorId !== actor.id && current.actor !== actor) return null;
 	const size = tokenDoc.parent?.grid?.size ?? canvas?.grid?.size ?? 100;
-	const spaces = Math.round(Math.max(Math.abs((tokenDoc.x ?? 0) - (from.x ?? 0)), Math.abs((tokenDoc.y ?? 0) - (from.y ?? 0))) / size);
+	const spaces = Math.round(Math.max(Math.abs((to.x ?? 0) - (from.x ?? 0)), Math.abs((to.y ?? 0) - (from.y ?? 0))) / size);
 	if (!(spaces > 0)) return null;
 	const key = `${actor.uuid}|${combatTurnKey(combat)}`;
 	const total = (cbzPounceMoves.get(key) ?? 0) + spaces;
@@ -15279,7 +15759,7 @@ async function cbzTrackPounce(tokenDoc, from) {
 	await actor.createEmbeddedDocuments('ActiveEffect', [
 		{
 			name: `Feral Pounce (next attack +${getCharacterLevel(actor)})`,
-			img: item?.img ?? 'icons/svg/paw.svg',
+			img: item?.img ?? 'icons/svg/pawprint.svg',
 			duration: { value: 1, units: 'rounds' },
 			flags: { [MODULE_ID]: { [CBZ_FLAG]: { pounce: true } } },
 		},
@@ -15467,7 +15947,9 @@ function cbzVerseEffect(skald, hymnId, verse, value, extra = {}) {
 		name: `${CBZ_VERSES[verse]} (${what})`,
 		img: CBZ_VERSE_IMG[verse],
 		description: `<p>${CBZ_VERSES[verse]} from ${escapeHtml(skald.name)}'s Battle Hymn: ${what}. Ends at the start of ${escapeHtml(skald.name)}'s next turn.</p>`,
-		duration: { value: 1, units: 'rounds' },
+		// cbzOnTurnStart ends it. The default expiry (turnStart) would make Nimble 0.12 delete it
+		// at that same moment, and the slower of the two deletes throws.
+		duration: { value: 1, units: 'rounds', expiry: 'combatEnd' },
 		flags: { [MODULE_ID]: { [CBZ_FLAG]: { hymn: { hymnId, skaldUuid: skald.uuid, verse, value: bonus, ...extra } } } },
 	};
 }
@@ -16597,11 +17079,12 @@ function installCodexBerserker() {
 	});
 	Hooks.on('preUpdateToken', (tokenDoc, changes, options) => {
 		if (!options || !changes || !('x' in changes || 'y' in changes)) return;
-		options.blueCodexMovedFrom = { x: tokenDoc?.x ?? 0, y: tokenDoc?.y ?? 0 };
+		// `_source`: the document's own x and y follow the move's animation.
+		options.blueCodexMovedFrom = { x: tokenDoc?._source?.x ?? tokenDoc?.x ?? 0, y: tokenDoc?._source?.y ?? tokenDoc?.y ?? 0 };
 	});
 	Hooks.on('updateToken', (tokenDoc, changes, options) => {
 		if (!isActingGM() || !options?.blueCodexMovedFrom) return;
-		void cbzTrackPounce(tokenDoc, options.blueCodexMovedFrom).catch((error) =>
+		void cbzTrackPounce(tokenDoc, options.blueCodexMovedFrom, tokenDoc._source ?? tokenDoc).catch((error) =>
 			console.warn(`[${MODULE_ID}] Feral Pounce tracking failed`, error),
 		);
 	});
@@ -16658,6 +17141,7 @@ export const __codexBerserker__ = {
 	cbzLunarRegeneration,
 	cbzApplyApexLycan,
 	cbzTrackPounce,
+	installCodexBerserker,
 	cbzSingBattleHymn,
 	cbzBattleHymnPrompt,
 	cbzApplyVerses,
@@ -16720,6 +17204,11 @@ export const __test__ = {
 // tests/shadowmancer/invocations). Adds no behaviour.
 export const __shadowmancerInvocations__ = {
 	findFreeAdjacentPosition,
+	GM_RELAY_OPS,
+	askGM,
+	summonFromCast,
+	dismissSummon,
+	consumeSummonCharge,
 	UNDO_HANDLERS,
 	summonCountCap,
 	getSummonFeatureBoosts,

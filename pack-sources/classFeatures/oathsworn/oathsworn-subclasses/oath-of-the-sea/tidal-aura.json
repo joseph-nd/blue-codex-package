@@ -32,7 +32,7 @@
 				"width": 1
 			}
 		},
-		"description": "<p>You gain a Burst 4 aura. Allies in the area gain the benefits of your Oath of Sea. When you start your turn in a Large body of water you gain 1 Judgment Die.</p><p><em>Large Body of Water?:</em> Mostly up the GM&rsquo;s discretion, but objects/things/structures also &ldquo;generally&rdquo; follow monster/creature sizes. So a Large body of water would take up about 4+ spaces on a grid.</p>",
+		"description": "<p>You gain a Burst 4 aura. Allies in the area gain the benefits of your Oath of Sea. When you start your turn in a Large body of water you gain 1 Judgment Die.</p><p><em>Large Body of Water?:</em> Mostly up the GM’s discretion, but objects/things/structures also “generally” follow monster/creature sizes. So a Large body of water would take up about 4+ spaces on a grid.</p>",
 		"featureType": "class",
 		"class": "oathsworn",
 		"group": "oath-of-the-sea",

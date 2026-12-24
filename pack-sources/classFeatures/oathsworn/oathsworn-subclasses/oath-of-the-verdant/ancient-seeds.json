@@ -32,7 +32,7 @@
 				"width": 1
 			}
 		},
-		"description": "<p>When you hit a Large or smaller enemy with Nature&rsquo;s Judgment while they are in Slowed Terrain you create, they are Restrained by vines (10HP) until they make a STR save on their turn or destroy the vines.</p>",
+		"description": "<p>When you hit a Large or smaller enemy with Nature’s Judgment while they are in Slowed Terrain you create, they are Restrained by vines (10HP) until they make a STR save on their turn or destroy the vines.</p>",
 		"featureType": "class",
 		"class": "oathsworn",
 		"group": "oath-of-the-verdant",

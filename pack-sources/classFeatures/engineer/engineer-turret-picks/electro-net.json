@@ -4,7 +4,7 @@
 	"img": "modules/blue-codex-package/assets/companions/turret-electro-net.webp",
 	"system": {
 		"macro": "",
-		"identifier": "turret-electro-net",
+		"identifier": "",
 		"rules": [],
 		"activation": {
 			"acquireTargetsFromTemplate": false,

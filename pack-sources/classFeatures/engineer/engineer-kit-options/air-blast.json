@@ -4,7 +4,7 @@
 	"img": "modules/blue-codex-package/assets/items/engineer/kits/flamethrower.webp",
 	"system": {
 		"macro": "",
-		"identifier": "air-blast",
+		"identifier": "",
 		"rules": [
 			{
 				"type": "chargeConsumer",

@@ -4,7 +4,7 @@
 	"img": "modules/blue-codex-package/assets/features/mage/invoker-of-elements/elemental-transmutation.webp",
 	"system": {
 		"macro": "",
-		"identifier": "elemental-transmutation",
+		"identifier": "",
 		"rules": [],
 		"activation": {
 			"acquireTargetsFromTemplate": false,

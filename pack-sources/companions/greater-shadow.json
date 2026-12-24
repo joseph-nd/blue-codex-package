@@ -149,7 +149,7 @@
 			"img": "modules/blue-codex-package/assets/spells/ruin/shadow/summon-shadow.webp",
 			"system": {
 				"macro": "",
-				"identifier": "greater-shadow-attack",
+				"identifier": "",
 				"rules": [],
 				"activation": {
 					"acquireTargetsFromTemplate": false,

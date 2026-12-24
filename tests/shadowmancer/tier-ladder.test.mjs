@@ -122,4 +122,19 @@ describe('casting cap — highestUnlockedSpellTier after prepareDerivedData (sys
 		await setLevel(actor, level);
 		expect(actor.system.resources.highestUnlockedSpellTier).toBe(T.maxSpellTierForLevel(level, 'shadowmancer'));
 	});
+
+	// The Specter's spells come from the module, not from grantSpells rules: Nimble
+	// alone derives tier 0 and refuses every tiered cast.
+	it.each([[1, 0], [2, 1], [3, 1], [10, 5], [18, 9], [20, 9]])('specter at L%i can cast tier %i spells', async (level, tier) => {
+		const { actor } = await createCharacter(env, { classId: 'specter', abilities: { intelligence: 3 }, render: false });
+		await setLevel(actor, level);
+		expect(actor.system.resources.highestUnlockedSpellTier).toBe(tier);
+	});
+
+	it('specter: a tier set by hand on the sheet wins', async () => {
+		const { actor } = await createCharacter(env, { classId: 'specter', render: false });
+		await actor.update({ 'system.resources.highestUnlockedSpellTier': 2 });
+		await setLevel(actor, 20);
+		expect(actor.system.resources.highestUnlockedSpellTier).toBe(2);
+	});
 });

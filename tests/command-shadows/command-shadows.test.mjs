@@ -241,6 +241,20 @@ describe('Command Shadows — a plain spell: nothing joins the tracker', () => {
 	});
 });
 
+describe('Command Shadows — Divine Bestowal (Nim+ Pact of the High Celestial)', () => {
+	it('the Spirits cannot attack: no dialog, no attack card, the use is spent and the card says so', async () => {
+		const w = await world({ shadows: [[2, 0], [3, 1]] });
+		await w.caster.createEmbeddedDocuments('Item', [{ name: 'Divine Bestowal', type: 'feature', system: {} }]);
+		const { blocked } = await w.cast();
+		expect(blocked).toBe(false);
+		expect(w.env.dialogs.log).toHaveLength(0);
+		expect(groupCards(w.env)).toHaveLength(0);
+		expect(w.pool()).toBe(0);
+		expect(w.env.ChatMessage.created.some((m) => /cannot attack/.test(m.content ?? ''))).toBe(true);
+		expect(w.env.Hooks.errors).toEqual([]);
+	});
+});
+
 describe('Command Shadows — several targets', () => {
 	it('3 Shadows / 2 targets: an even split pre-filled → one card per target', async () => {
 		const w = await world({ shadows: [[2, 0], [2, 1], [2, 2]], targets: [[3, 0], [3, 2]] });

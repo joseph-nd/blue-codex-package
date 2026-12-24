@@ -32,7 +32,7 @@
 				"width": 1
 			}
 		},
-		"description": "<p>Your Halo of Spores affects deals 2xKEY damage now. When your &amp;lsquo;Shroom Minions die, all enemies adjacent to them take your Halo of Spores damage.</p>",
+		"description": "<p>Your Halo of Spores affects deals 2xKEY damage now. When your ‘Shroom Minions die, all enemies adjacent to them take your Halo of Spores damage.</p>",
 		"featureType": "class",
 		"class": "stormshifter",
 		"group": "circle-of-spores",

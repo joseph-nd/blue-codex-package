@@ -121,6 +121,25 @@ describe('Refresh Codex class content (macro / sheet header)', () => {
 		expect(env.notifications.messages('info').at(-1)).toBe("Blue's Codex | Gizmo's class content is up to date.");
 	});
 
+	it('a stowed gun keeps its rules off and is not refreshed again and again', async () => {
+		const { env } = await setupWorld();
+		// Nimble's RulesManager: the rules an equip toggle writes.
+		Object.defineProperty(env.classes.Item.prototype, 'rules', {
+			configurable: true,
+			get() { return { withEquipState: (on) => (this.system?.rules ?? []).map((rule) => ({ ...rule, disabled: !on })) }; },
+			set() {},
+		});
+		const [{ uuid }] = findDocs({ where: (doc) => doc.name === 'Blunderbuss' && doc.type === 'object' });
+		const gun = ownedCopy(uuid, 'ownedBlunderbus1');
+		gun.system.equipped = false;
+		gun.system.rules = gun.system.rules.map((rule) => ({ ...rule, disabled: true }));
+		const actor = engineer(env, [gun]);
+		expect((await globalThis.blueCodex.refreshClassContent(actor)).updated).toBe(0);
+		await actor.updateEmbeddedDocuments('Item', [{ _id: gun._id, 'system.description': { public: 'old text' } }]);
+		expect((await globalThis.blueCodex.refreshClassContent(actor)).updated).toBe(1);
+		expect(actor.items.get(gun._id)._source.system.rules.map((rule) => rule.disabled)).toEqual(gun.system.rules.map(() => true));
+	});
+
 	it('a dry run posts the card and writes nothing', async () => {
 		const { env } = await setupWorld();
 		const actor = engineer(env, [staleTinkering()]);
@@ -137,7 +156,7 @@ describe('Refresh Codex class content (macro / sheet header)', () => {
 		const { env } = await setupWorld();
 		const actor = engineer(env, [staleTinkering()]);
 		const controls = [];
-		env.Hooks.callAll('getHeaderControlsPlayerCharacterSheet', { actor }, controls);
+		env.Hooks.callAll('getHeaderControlsActorSheetV2', { document: actor }, controls);
 		const entry = controls.find((control) => control.action === 'bcxRefreshClassContent');
 		expect(entry).toBeTruthy();
 		entry.onClick();

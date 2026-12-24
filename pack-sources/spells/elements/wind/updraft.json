@@ -126,7 +126,7 @@
 		{
 			"_id": "ID7LVAEhQdqWXtiZ",
 			"name": "Restrained",
-			"img": "systems/nimble/assets/icons/restrained.svg",
+			"img": "icons/svg/net.svg",
 			"type": "nimble",
 			"system": {
 				"changes": [],

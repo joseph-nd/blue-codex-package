@@ -89,6 +89,14 @@ describe('Leeching Dark healing', () => {
 		expect(b.env.ChatMessage.created.at(-1).content).toMatch(/regains <strong>2 HP/);
 	});
 
+	it('still heals when the hit drops a hero to 0 HP (the Wound is a second update)', async () => {
+		const { h, caster, target } = await world({ targetHp: 8 });
+		await target.applyDamage(20);
+		await target.update({ 'system.attributes.wounds.value': 1 });
+		await h.onLeechingDarkDamageApplied({ sourceItem: { type: 'spell', system: { identifier: 'leeching-dark' } }, sourceActor: caster, targetActor: target, card: { system: {} } });
+		expect(hp(caster)).toBe(18);
+	});
+
 	it('counts temp HP the damage chewed through', async () => {
 		const { h, caster, target } = await world({ targetTemp: 6 });
 		await applyCard(h, caster, target, 10);

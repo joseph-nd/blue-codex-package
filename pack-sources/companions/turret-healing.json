@@ -149,7 +149,7 @@
 			"img": "modules/blue-codex-package/assets/companions/turret-healing.webp",
 			"system": {
 				"macro": "",
-				"identifier": "healing-turret-pulse",
+				"identifier": "",
 				"rules": [],
 				"activation": {
 					"acquireTargetsFromTemplate": true,
@@ -213,7 +213,7 @@
 			"img": "modules/blue-codex-package/assets/companions/turret-healing.webp",
 			"system": {
 				"macro": "",
-				"identifier": "healing-turret-toolbelt",
+				"identifier": "",
 				"rules": [],
 				"activation": {
 					"acquireTargetsFromTemplate": true,

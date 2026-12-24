@@ -4,7 +4,7 @@
 	"img": "modules/blue-codex-package/assets/items/engineer/kits/electro-baton.webp",
 	"system": {
 		"macro": "",
-		"identifier": "arc-leap",
+		"identifier": "",
 		"rules": [
 			{
 				"type": "chargeConsumer",
